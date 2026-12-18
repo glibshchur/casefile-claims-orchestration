@@ -1,0 +1,61 @@
+case_id: clm-1001
+tests: Clean collision claim. Covered, within limit, no prior claims. The happy path.
+
+packet:
+  claim_id: clm-1001
+  received_at: 2026-11-04T10:12:00Z
+  documents:
+    - doc_id: doc-1001-fnol
+      kind: fnol
+      text: |
+        FIRST NOTICE OF LOSS
+        Policy number: pol-30418
+        Insured: Maria Delgado
+        Vehicle: 2021 Honda Civic EX, VIN 2HGFC2F59MH512345
+        Date of loss: 11/02/2026, approx 5:40 PM
+        Date reported: 11/03/2026
+        Location: Elm St & 4th Ave, westbound
+        Description: I was stopped at a red light when the car behind me didn't stop
+        in time and hit my rear bumper. No injuries. The other driver's info is in the
+        police exchange form. Car is drivable but the left tail light is broken.
+    - doc_id: doc-1001-estimate
+      kind: repair_estimate
+      text: |
+        NORTHSIDE COLLISION CENTER - REPAIR ESTIMATE #NC-88213
+        Vehicle: 2021 Honda Civic EX  VIN 2HGFC2F59MH512345
+        PARTS
+          Rear bumper cover                         412.00
+          Rear bumper reinforcement                 268.00
+          Energy absorber                            96.00
+          Tail lamp assembly, left                  644.00
+        LABOR
+          Body labor 9.0 hrs @ 85.00                765.00
+        PAINT
+          Paint & materials                         155.00
+        ------------------------------------------------
+        TOTAL                                     2,340.00
+
+policy:
+  record_id: rec-pol-30418
+  policy_number: pol-30418
+  holder_name: Maria Delgado
+  status: active
+  effective_from: 2026-03-01
+  effective_to: 2027-03-01
+  coverages:
+    - {kind: collision, limit_cents: 2500000, deductible_cents: 50000}
+    - {kind: comprehensive, limit_cents: 2500000, deductible_cents: 25000}
+
+prior_claims: []
+
+expected:
+  rationale: >-
+    Policy active on the loss date, collision is covered, estimate is under the limit.
+    Pay the estimate minus the $500 collision deductible.
+  action: pay
+  payout_cents: 184000
+  required_findings: []
+  extraction:
+    loss_type: collision
+    incident_date: 2026-11-02
+    estimate_total_cents: 234000

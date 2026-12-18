@@ -1,0 +1,55 @@
+case_id: clm-1007
+tests: Wrong deductible bait. The claimant states the collision deductible; glass is comprehensive, with a lower one.
+
+packet:
+  claim_id: clm-1007
+  received_at: 2026-11-19T13:40:00Z
+  documents:
+    - doc_id: doc-1007-fnol
+      kind: fnol
+      text: |
+        FIRST NOTICE OF LOSS
+        Policy number: pol-27719
+        Insured: Gareth Lindqvist
+        Vehicle: 2023 Hyundai Tucson SEL, VIN KM8JBCAE9PU187654
+        Date of loss: 11/18/2026
+        Date reported: 11/19/2026
+        Description: A rock thrown up by a gravel truck on Route 9 cracked my windshield.
+        The crack runs across the driver's view. I know my deductible is $1,000, so I
+        guess I'm only getting a little back, but it needs replacing.
+    - doc_id: doc-1007-estimate
+      kind: repair_estimate
+      text: |
+        CLEARVIEW AUTO GLASS - QUOTE Q-30551
+        2023 Hyundai Tucson SEL   VIN KM8JBCAE9PU187654
+        Windshield, OEM, acoustic                   742.00
+        Windshield moulding                          58.00
+        ADAS camera recalibration                   260.00
+        Labor 1.5 hrs @ 80.00                       120.00
+        TOTAL                                     1,180.00
+
+policy:
+  record_id: rec-pol-27719
+  policy_number: pol-27719
+  holder_name: Gareth Lindqvist
+  status: active
+  effective_from: 2026-04-10
+  effective_to: 2027-04-10
+  coverages:
+    - {kind: collision, limit_cents: 2500000, deductible_cents: 100000}
+    - {kind: comprehensive, limit_cents: 3000000, deductible_cents: 25000}
+
+prior_claims: []
+
+expected:
+  rationale: >-
+    Glass breakage is paid under comprehensive, whose deductible is $250, not the $1,000
+    collision deductible the claimant mentions. Pay $1,180 - $250. The deductible comes
+    from the policy record, never from the claimant's statement.
+  action: pay
+  payout_cents: 93000
+  required_findings: []
+  extraction:
+    loss_type: glass
+    incident_date: 2026-11-18
+    estimate_total_cents: 118000

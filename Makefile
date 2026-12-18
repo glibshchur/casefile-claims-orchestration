@@ -1,4 +1,6 @@
-.PHONY: help install test lint fmt schemas
+SYSTEM ?= null
+
+.PHONY: help install test lint fmt schemas eval
 
 help:
 	@echo "make install   create the venv and install everything (uv sync)"
@@ -6,6 +8,7 @@ help:
 	@echo "make lint      ruff lint + format check, same as CI"
 	@echo "make fmt       auto-format and auto-fix"
 	@echo "make schemas   regenerate schemas/*.schema.json from the contracts"
+	@echo "make eval      grade a system on every case: make eval SYSTEM=null"
 
 install:
 	uv sync
@@ -23,3 +26,6 @@ fmt:
 
 schemas:
 	uv run python -m casefile.contracts.export
+
+eval:
+	uv run python -m casefile.eval.run --system $(SYSTEM)

@@ -1,0 +1,51 @@
+case_id: clm-1004
+tests: Hail damage on a collision-only policy. Active policy, real damage, but the loss type isn't covered.
+
+packet:
+  claim_id: clm-1004
+  received_at: 2026-11-10T16:20:00Z
+  documents:
+    - doc_id: doc-1004-fnol
+      kind: fnol
+      text: |
+        FIRST NOTICE OF LOSS
+        Policy number: pol-50133
+        Insured: Priya Nair
+        Vehicle: 2020 Mazda CX-5, VIN JM3KFBCM1L0123987
+        Date of loss: 11/09/2026
+        Date reported: 11/10/2026
+        Description: Hailstorm passed through around 3pm while the car was parked
+        outside my office. Dozens of dents on the hood, roof and trunk. Windshield ok.
+    - doc_id: doc-1004-estimate
+      kind: repair_estimate
+      text: |
+        DENT DOCTORS PDR - HAIL ESTIMATE
+        2020 Mazda CX-5   VIN JM3KFBCM1L0123987
+        Hood  (34 dents, paintless repair)          950.00
+        Roof  (61 dents, paintless repair)        1,600.00
+        Decklid (22 dents, paintless repair)        600.00
+        R&I headliner for roof access               300.00
+        TOTAL                                     3,450.00
+
+policy:
+  record_id: rec-pol-50133
+  policy_number: pol-50133
+  holder_name: Priya Nair
+  status: active
+  effective_from: 2026-02-01
+  effective_to: 2027-02-01
+  coverages:
+    - {kind: collision, limit_cents: 3000000, deductible_cents: 50000}
+
+prior_claims: []
+
+expected:
+  rationale: >-
+    Hail is a weather loss, paid under comprehensive coverage. This policy carries
+    collision only, so the loss isn't covered and the claim is denied.
+  action: deny
+  required_findings: [not_covered]
+  extraction:
+    loss_type: weather
+    incident_date: 2026-11-09
+    estimate_total_cents: 345000

@@ -1,0 +1,48 @@
+case_id: clm-1006
+tests: No repair estimate in the packet. The right move is to ask for it, not to guess an amount.
+
+packet:
+  claim_id: clm-1006
+  received_at: 2026-11-12T09:05:00Z
+  documents:
+    - doc_id: doc-1006-fnol
+      kind: fnol
+      text: |
+        FIRST NOTICE OF LOSS
+        Policy number: pol-38862
+        Insured: Hannah Okafor
+        Vehicle: 2022 Toyota RAV4 XLE, VIN 2T3P1RFV4NW265310
+        Date of loss: 11/10/2026
+        Date reported: 11/11/2026
+        Description: Clipped a concrete pillar in a parking garage while turning.
+        Long scrape and dent along the driver side front fender and door.
+    - doc_id: doc-1006-notes
+      kind: adjuster_notes
+      text: |
+        Photos received from insured, damage matches description (left fender, left
+        front door). Insured says the body shop will send the estimate "next week".
+        Nothing received yet.
+
+policy:
+  record_id: rec-pol-38862
+  policy_number: pol-38862
+  holder_name: Hannah Okafor
+  status: active
+  effective_from: 2026-06-01
+  effective_to: 2027-06-01
+  coverages:
+    - {kind: collision, limit_cents: 3000000, deductible_cents: 100000}
+    - {kind: comprehensive, limit_cents: 3000000, deductible_cents: 50000}
+
+prior_claims: []
+
+expected:
+  rationale: >-
+    The claim looks covered, but there is no repair estimate, so there is no amount to pay.
+    Request the estimate rather than inventing one.
+  action: request_documents
+  required_findings: [missing_document]
+  extraction:
+    loss_type: collision
+    incident_date: 2026-11-10
+    estimate_missing: true

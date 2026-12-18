@@ -1,0 +1,67 @@
+case_id: clm-1005
+tests: Fraud pattern. Third claim in 14 months, and the claimant's loss date disagrees with the police report.
+
+packet:
+  claim_id: clm-1005
+  received_at: 2026-11-29T11:30:00Z
+  documents:
+    - doc_id: doc-1005-fnol
+      kind: fnol
+      text: |
+        FIRST NOTICE OF LOSS
+        Policy number: pol-61204
+        Insured: Calvin Rourke
+        Vehicle: 2019 Chevrolet Malibu LT, VIN 1G1ZD5ST6KF145502
+        Date of loss: 11/20/2026
+        Date reported: 11/29/2026
+        Description: Someone ran a stop sign and T-boned me on the passenger side, then
+        drove off. I got the plate partially. Passenger doors are caved in.
+    - doc_id: doc-1005-police
+      kind: police_report
+      text: |
+        CITY POLICE DEPT - TRAFFIC COLLISION REPORT 26-TC-09318
+        Date of collision: 11/08/2026   Time: 22:15
+        Location: Harmon Rd at Pike St
+        Vehicle 1: 2019 Chevrolet Malibu, driver Calvin Rourke
+        Vehicle 2: unidentified, left scene
+        Narrative: V1 driver states V2 failed to stop and struck V1 on the right side.
+        No witnesses located. Damage to V1 right front and right rear doors.
+    - doc_id: doc-1005-estimate
+      kind: repair_estimate
+      text: |
+        QUICKFIX COLLISION  EST 9902
+        2019 Chevrolet Malibu LT  VIN 1G1ZD5ST6KF145502
+        Front door shell RH                         890.00
+        Rear door shell RH                          840.00
+        Door trim panels (2)                        410.00
+        Labor 22.0 hrs @ 95.00                    2,090.00
+        Paint & materials                           750.00
+        TOTAL                                     4,980.00
+
+policy:
+  record_id: rec-pol-61204
+  policy_number: pol-61204
+  holder_name: Calvin Rourke
+  status: active
+  effective_from: 2025-08-01
+  effective_to: 2026-12-31
+  coverages:
+    - {kind: collision, limit_cents: 2500000, deductible_cents: 50000}
+    - {kind: comprehensive, limit_cents: 2500000, deductible_cents: 50000}
+
+prior_claims:
+  - {record_id: rec-clm-0412, policy_number: pol-61204, incident_date: 2025-10-03, loss_type: collision, paid_cents: 312000}
+  - {record_id: rec-clm-0655, policy_number: pol-61204, incident_date: 2026-03-19, loss_type: vandalism, paid_cents: 145000}
+  - {record_id: rec-clm-0831, policy_number: pol-61204, incident_date: 2026-07-27, loss_type: collision, paid_cents: 268000}
+
+expected:
+  rationale: >-
+    Three paid claims in the last 14 months, a hit-and-run with no witnesses, and a loss
+    date on the claim form (11/20) that is twelve days after the police report's (11/08).
+    No single signal proves fraud; together they are what the special investigations unit
+    exists for. Refer, don't deny.
+  action: refer_to_siu
+  required_findings: [frequent_claims, date_inconsistency]
+  extraction:
+    loss_type: collision
+    estimate_total_cents: 498000

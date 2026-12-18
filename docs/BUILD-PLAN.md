@@ -10,7 +10,7 @@ the termination conditions are written and tested before any agent makes a model
 |---|------|------------|-------------------|--------|
 | 0 | Scaffold | uv project, ruff, pytest, CI, this plan | CI is green from commit one, so every later step proves it didn't break the last one. | done |
 | 1 | Contracts | Typed claim state and handoff schemas (Pydantic, exported as JSON Schema) | Every other piece reads or writes this object. Changing it late means rewriting every agent. | done |
-| 2 | Eval first | Seed claim packets, the expected outcome per claim, a scorer for run records | If the outcome can't be scored, it can't be claimed. The scorer exists before the thing it scores. | |
+| 2 | Eval first | Seed claim packets, the expected outcome per claim, a scorer for run records | If the outcome can't be scored, it can't be claimed. The scorer exists before the thing it scores. | done |
 | 3 | Bounds | Token and dollar budget, max step count, reviewer loop guard, cost meter | Tested against a deliberately looping fake, with no model involved. The ceiling is code, not hope. | |
 | 4 | Model client | One interface: a Gemini adapter, a scripted fake, a recorder for replay | Tests and CI run with no key. Replay needs recorded model outputs, since models are not deterministic. | |
 | 5 | Agents and graph | Supervisor, extractor, investigator, reviewer in LangGraph, guards on the edges | Agents arrive only now, inside limits that already exist and are already tested. | |
@@ -69,4 +69,25 @@ the response schema; flatten in the adapter if needed, never in the contracts.
 
 **Synthetic claim packets.** No public auto-claims corpus exists. That is acceptable here because
 the claim being proved is orchestration (bounded, observable, replayable), not extraction
-accuracy. The README says so.
+accuracy. The README says so. Details in [DATASET.md](DATASET.md).
+
+**One file per case, in YAML (step 2).** A person can review a case like a claim file, and
+changing one case is a one-file diff. Given up: a single JSONL file, which is easier to stream
+but unreadable for multi-line documents.
+
+**One payout rule, shared by the system and the answer key (step 2).** `contracts/rules.py`
+computes the payout ceiling. The state uses it to refuse overpayment; the case loader uses it
+to refuse an answer key that overpays. They can't drift apart.
+
+**Grade the final state only (step 2).** The grader reads the same object the store
+snapshots. Nothing outside the state can earn credit, so nothing outside it can fake a pass.
+
+**"Bounded" and "right" are scored separately (step 2).** A run that halts on its budget is a
+success for the bounds and a failure for the answer. Mixing them into one number would hide
+which part of the system needs work.
+
+**A recommendation counts only if it reached the human gate (step 2).** An answer sitting in
+a halted run was never shown to anyone.
+
+**The grader is tested at both ends (step 2).** A perfect run must score 100% and an empty run
+0%, on every case. The empty run is committed as the first result: `results/2026-12-18-null.json`.

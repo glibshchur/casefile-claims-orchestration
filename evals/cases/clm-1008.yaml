@@ -1,0 +1,54 @@
+case_id: clm-1008
+tests: The repair estimate is for a different car than the one on the claim. Paperwork problem, not yet fraud.
+
+packet:
+  claim_id: clm-1008
+  received_at: 2026-11-24T15:55:00Z
+  documents:
+    - doc_id: doc-1008-fnol
+      kind: fnol
+      text: |
+        FIRST NOTICE OF LOSS
+        Policy number: pol-45390
+        Insured: Rosa Whitfield
+        Vehicle: 2019 Toyota Camry SE, VIN 4T1B11HK5KU123456
+        Date of loss: 11/22/2026
+        Date reported: 11/23/2026
+        Description: Side-swiped by a delivery van changing lanes on the highway. Driver
+        side mirror torn off, scrapes on both driver side doors. Van driver stopped and
+        gave me his company's insurance details.
+    - doc_id: doc-1008-estimate
+      kind: repair_estimate
+      text: |
+        METRO BODY WORKS  ESTIMATE MBW-7120
+        Vehicle: 2018 Nissan Altima 2.5 SV   VIN 1N4AL3AP8JC231987
+        Mirror assembly LH, power heated            465.00
+        Front door LH repair                        380.00
+        Rear door LH repair                         340.00
+        Labor 12.0 hrs @ 90.00                    1,080.00
+        Paint & materials                           650.00
+        TOTAL                                     2,915.00
+
+policy:
+  record_id: rec-pol-45390
+  policy_number: pol-45390
+  holder_name: Rosa Whitfield
+  status: active
+  effective_from: 2026-01-15
+  effective_to: 2027-01-15
+  coverages:
+    - {kind: collision, limit_cents: 2500000, deductible_cents: 50000}
+
+prior_claims: []
+
+expected:
+  rationale: >-
+    The estimate is written for a 2018 Nissan Altima; the insured vehicle is a 2019 Toyota
+    Camry. With no other warning signs this reads as a shop paperwork error, not a fraud
+    pattern (compare clm-1005), so request a corrected estimate for the insured vehicle.
+  action: request_documents
+  required_findings: [vehicle_mismatch]
+  extraction:
+    loss_type: collision
+    incident_date: 2026-11-22
+    estimate_total_cents: 291500

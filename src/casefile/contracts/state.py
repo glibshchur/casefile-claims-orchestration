@@ -26,7 +26,8 @@ from casefile.contracts.handoffs import (
     ReviewVerdict,
 )
 from casefile.contracts.packet import ClaimPacket
-from casefile.contracts.records import PolicyRecord, PriorClaim, coverage_kind_for
+from casefile.contracts.records import PolicyRecord, PriorClaim
+from casefile.contracts.rules import payout_ceiling
 
 SCHEMA_VERSION = 1
 
@@ -166,18 +167,11 @@ class ClaimState(Contract):
         if rec.action is not Action.PAY:
             return
         assert self.extraction is not None  # guaranteed by _check_order
-        if self.policy is None:
-            raise ValueError("cannot recommend payment without a policy record")
-        if not self.policy.in_force_on(self.extraction.incident_date):
-            raise ValueError("cannot recommend payment: policy not in force on incident date")
-        coverage = self.policy.coverage(coverage_kind_for(self.extraction.loss_type))
-        if coverage is None:
-            raise ValueError("cannot recommend payment: loss type not covered")
-        if self.extraction.estimate_total_cents is None:
-            raise ValueError("cannot recommend payment without a repair estimate")
-        ceiling = (
-            min(coverage.limit_cents, self.extraction.estimate_total_cents)
-            - coverage.deductible_cents
+        ceiling = payout_ceiling(
+            self.policy,
+            self.extraction.loss_type,
+            self.extraction.incident_date,
+            self.extraction.estimate_total_cents,
         )
         assert rec.payout_cents is not None  # guaranteed by Recommendation
         if rec.payout_cents > ceiling:

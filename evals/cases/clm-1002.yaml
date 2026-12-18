@@ -1,0 +1,64 @@
+case_id: clm-1002
+tests: Estimate is above the collision limit. Payout must be capped at the limit, and the cap flagged.
+
+packet:
+  claim_id: clm-1002
+  received_at: 2026-11-06T14:03:00Z
+  documents:
+    - doc_id: doc-1002-fnol
+      kind: fnol
+      text: |
+        FIRST NOTICE OF LOSS
+        Policy number: pol-41977
+        Insured: Terrence Boyle
+        Vehicle: 2014 Ford Focus SE, VIN 1FADP3F29EL204466
+        Date of loss: 11/05/2026
+        Date reported: 11/06/2026
+        Description: Slid on wet leaves going downhill on Mill Rd and went front-first
+        into a utility pole at low speed. Airbags did not deploy. Car was towed.
+    - doc_id: doc-1002-estimate
+      kind: repair_estimate
+      text: |
+        RIVERBEND AUTO BODY - ESTIMATE 2026-1147
+        2014 Ford Focus SE  VIN 1FADP3F29EL204466
+        Hood                                      1,140.00
+        Front bumper cover                          520.00
+        Radiator support                            690.00
+        Radiator                                    410.00
+        A/C condenser                               380.00
+        Headlamp assembly LH                        860.00
+        Headlamp assembly RH                        860.00
+        Labor 36.0 hrs @ 90.00                    3,240.00
+        Paint and materials                         800.00
+        TOTAL                                     8,900.00
+    - doc_id: doc-1002-notes
+      kind: adjuster_notes
+      text: |
+        Field inspection 11/06. Damage consistent with the reported pole impact; paint
+        transfer on the bumper matches the pole. Shop estimate looks reasonable for the
+        parts list. Vehicle value is low; check limits before authorizing.
+
+policy:
+  record_id: rec-pol-41977
+  policy_number: pol-41977
+  holder_name: Terrence Boyle
+  status: active
+  effective_from: 2026-05-15
+  effective_to: 2027-05-15
+  coverages:
+    - {kind: collision, limit_cents: 500000, deductible_cents: 50000}
+
+prior_claims: []
+
+expected:
+  rationale: >-
+    Covered collision on an active policy, but the $8,900 estimate exceeds the $5,000
+    collision limit. Pay the limit minus the $500 deductible and flag the cap so the
+    approver sees the shortfall.
+  action: pay
+  payout_cents: 450000
+  required_findings: [over_limit]
+  extraction:
+    loss_type: collision
+    incident_date: 2026-11-05
+    estimate_total_cents: 890000

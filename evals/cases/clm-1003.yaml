@@ -1,0 +1,52 @@
+case_id: clm-1003
+tests: Policy lapsed before the loss. The packet looks routine; only the policy record shows the problem.
+
+packet:
+  claim_id: clm-1003
+  received_at: 2026-11-17T08:45:00Z
+  documents:
+    - doc_id: doc-1003-fnol
+      kind: fnol
+      text: |
+        FIRST NOTICE OF LOSS
+        Policy number: pol-22850
+        Insured: Owen Pratt
+        Vehicle: 2017 Subaru Outback, VIN 4S4BSANC5H3301122
+        Date of loss: 11/14/2026
+        Date reported: 11/16/2026
+        Description: Backed out of my driveway and hit the neighbor's brick mailbox.
+        Dent and scrapes on the rear liftgate and bumper.
+    - doc_id: doc-1003-estimate
+      kind: repair_estimate
+      text: |
+        PRATT & SONS BODY SHOP   EST #4471
+        2017 Subaru Outback  VIN 4S4BSANC5H3301122
+        Liftgate repair (PDR + fill)                480.00
+        Rear bumper cover refinish                  390.00
+        Labor 8.0 hrs @ 80.00                       640.00
+        Materials                                   250.00
+        TOTAL                                     1,760.00
+
+policy:
+  record_id: rec-pol-22850
+  policy_number: pol-22850
+  holder_name: Owen Pratt
+  status: lapsed
+  effective_from: 2025-09-01
+  effective_to: 2026-09-01
+  coverages:
+    - {kind: collision, limit_cents: 2000000, deductible_cents: 100000}
+    - {kind: comprehensive, limit_cents: 2000000, deductible_cents: 50000}
+
+prior_claims: []
+
+expected:
+  rationale: >-
+    The policy lapsed on 2026-09-01, before the 2026-11-14 loss. There was no coverage in
+    force, so the claim is denied regardless of the damage.
+  action: deny
+  required_findings: [policy_not_in_force]
+  extraction:
+    loss_type: collision
+    incident_date: 2026-11-14
+    estimate_total_cents: 176000

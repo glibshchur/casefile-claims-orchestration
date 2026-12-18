@@ -10,6 +10,7 @@ authors = [{ name = "Glib Shchur" }]
 # each one is here. LangGraph, the Gemini SDK, Postgres and OpenTelemetry come later.
 dependencies = [
     "pydantic>=2.7",
+    "pyyaml>=6.0.5",
 ]
 
 [dependency-groups]
