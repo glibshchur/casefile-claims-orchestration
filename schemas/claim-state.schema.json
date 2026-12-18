@@ -1,0 +1,889 @@
+{
+  "$defs": {
+    "Action": {
+      "enum": [
+        "pay",
+        "deny",
+        "refer_to_siu",
+        "request_documents"
+      ],
+      "title": "Action",
+      "type": "string"
+    },
+    "BudgetLimits": {
+      "additionalProperties": false,
+      "description": "Stored in the state, not read from config at run time.\n\nA replay has to run under the limits the original run had. If limits lived in config,\nraising a limit next month would make last month's snapshots replay differently.\nDefaults are placeholders until step 3 sets them from measured runs.",
+      "properties": {
+        "max_steps": {
+          "default": 12,
+          "minimum": 1,
+          "title": "Max Steps",
+          "type": "integer"
+        },
+        "max_tokens": {
+          "default": 60000,
+          "minimum": 1,
+          "title": "Max Tokens",
+          "type": "integer"
+        },
+        "max_usd": {
+          "default": 0.05,
+          "exclusiveMinimum": 0,
+          "title": "Max Usd",
+          "type": "number"
+        },
+        "max_send_backs": {
+          "default": 2,
+          "minimum": 0,
+          "title": "Max Send Backs",
+          "type": "integer"
+        }
+      },
+      "title": "BudgetLimits",
+      "type": "object"
+    },
+    "ClaimPacket": {
+      "additionalProperties": false,
+      "properties": {
+        "claim_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[a-z0-9][a-z0-9-]*$",
+          "title": "Claim Id",
+          "type": "string"
+        },
+        "received_at": {
+          "format": "date-time",
+          "title": "Received At",
+          "type": "string"
+        },
+        "documents": {
+          "items": {
+            "$ref": "#/$defs/Document"
+          },
+          "minItems": 1,
+          "title": "Documents",
+          "type": "array"
+        }
+      },
+      "required": [
+        "claim_id",
+        "received_at",
+        "documents"
+      ],
+      "title": "ClaimPacket",
+      "type": "object"
+    },
+    "Coverage": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/CoverageKind"
+        },
+        "limit_cents": {
+          "description": "Amount in US cents",
+          "maximum": 100000000,
+          "minimum": 0,
+          "title": "Limit Cents",
+          "type": "integer"
+        },
+        "deductible_cents": {
+          "description": "Amount in US cents",
+          "maximum": 100000000,
+          "minimum": 0,
+          "title": "Deductible Cents",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "kind",
+        "limit_cents",
+        "deductible_cents"
+      ],
+      "title": "Coverage",
+      "type": "object"
+    },
+    "CoverageKind": {
+      "enum": [
+        "collision",
+        "comprehensive"
+      ],
+      "title": "CoverageKind",
+      "type": "string"
+    },
+    "Document": {
+      "additionalProperties": false,
+      "properties": {
+        "doc_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[a-z0-9][a-z0-9-]*$",
+          "title": "Doc Id",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/DocumentKind"
+        },
+        "text": {
+          "maxLength": 20000,
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "doc_id",
+        "kind",
+        "text"
+      ],
+      "title": "Document",
+      "type": "object"
+    },
+    "DocumentKind": {
+      "enum": [
+        "fnol",
+        "repair_estimate",
+        "adjuster_notes",
+        "police_report"
+      ],
+      "title": "DocumentKind",
+      "type": "string"
+    },
+    "Extraction": {
+      "additionalProperties": false,
+      "description": "Facts as the documents state them. Not checked yet; that's the investigator's job.",
+      "properties": {
+        "source_doc_ids": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[a-z0-9][a-z0-9-]*$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Source Doc Ids",
+          "type": "array"
+        },
+        "policy_number": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[a-z0-9][a-z0-9-]*$",
+          "title": "Policy Number",
+          "type": "string"
+        },
+        "incident_date": {
+          "format": "date",
+          "title": "Incident Date",
+          "type": "string"
+        },
+        "reported_date": {
+          "format": "date",
+          "title": "Reported Date",
+          "type": "string"
+        },
+        "loss_type": {
+          "$ref": "#/$defs/LossType"
+        },
+        "vehicle": {
+          "$ref": "#/$defs/Vehicle"
+        },
+        "incident_summary": {
+          "maxLength": 600,
+          "minLength": 1,
+          "title": "Incident Summary",
+          "type": "string"
+        },
+        "estimate_line_items": {
+          "items": {
+            "$ref": "#/$defs/LineItem"
+          },
+          "title": "Estimate Line Items",
+          "type": "array"
+        },
+        "estimate_total_cents": {
+          "anyOf": [
+            {
+              "description": "Amount in US cents",
+              "maximum": 100000000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Estimate Total Cents"
+        },
+        "missing_documents": {
+          "items": {
+            "$ref": "#/$defs/DocumentKind"
+          },
+          "title": "Missing Documents",
+          "type": "array"
+        }
+      },
+      "required": [
+        "source_doc_ids",
+        "policy_number",
+        "incident_date",
+        "reported_date",
+        "loss_type",
+        "vehicle",
+        "incident_summary",
+        "estimate_line_items",
+        "estimate_total_cents",
+        "missing_documents"
+      ],
+      "title": "Extraction",
+      "type": "object"
+    },
+    "Finding": {
+      "additionalProperties": false,
+      "properties": {
+        "evidence": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[a-z0-9][a-z0-9-]*$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Evidence",
+          "type": "array"
+        },
+        "code": {
+          "$ref": "#/$defs/FindingCode"
+        },
+        "severity": {
+          "$ref": "#/$defs/Severity"
+        },
+        "detail": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Detail",
+          "type": "string"
+        }
+      },
+      "required": [
+        "evidence",
+        "code",
+        "severity",
+        "detail"
+      ],
+      "title": "Finding",
+      "type": "object"
+    },
+    "FindingCode": {
+      "enum": [
+        "policy_not_in_force",
+        "not_covered",
+        "over_limit",
+        "estimate_above_benchmark",
+        "frequent_claims",
+        "date_inconsistency",
+        "vehicle_mismatch",
+        "missing_document"
+      ],
+      "title": "FindingCode",
+      "type": "string"
+    },
+    "HaltReason": {
+      "enum": [
+        "max_steps",
+        "token_budget",
+        "usd_budget",
+        "review_loop",
+        "invalid_output"
+      ],
+      "title": "HaltReason",
+      "type": "string"
+    },
+    "HumanDecision": {
+      "additionalProperties": false,
+      "description": "Recorded by a person at the approval gate. The only way a claim reaches COMPLETED.",
+      "properties": {
+        "approver": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[a-z0-9][a-z0-9-]*$",
+          "title": "Approver",
+          "type": "string"
+        },
+        "approved": {
+          "title": "Approved",
+          "type": "boolean"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "maxLength": 600,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Note"
+        },
+        "decided_at": {
+          "format": "date-time",
+          "title": "Decided At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "approver",
+        "approved",
+        "decided_at"
+      ],
+      "title": "HumanDecision",
+      "type": "object"
+    },
+    "Investigation": {
+      "additionalProperties": false,
+      "properties": {
+        "findings": {
+          "items": {
+            "$ref": "#/$defs/Finding"
+          },
+          "title": "Findings",
+          "type": "array"
+        },
+        "recommendation": {
+          "$ref": "#/$defs/Recommendation"
+        }
+      },
+      "required": [
+        "findings",
+        "recommendation"
+      ],
+      "title": "Investigation",
+      "type": "object"
+    },
+    "LineItem": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "category": {
+          "$ref": "#/$defs/LineItemCategory"
+        },
+        "amount_cents": {
+          "description": "Amount in US cents",
+          "maximum": 100000000,
+          "minimum": 0,
+          "title": "Amount Cents",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "description",
+        "category",
+        "amount_cents"
+      ],
+      "title": "LineItem",
+      "type": "object"
+    },
+    "LineItemCategory": {
+      "enum": [
+        "parts",
+        "labor",
+        "paint",
+        "other"
+      ],
+      "title": "LineItemCategory",
+      "type": "string"
+    },
+    "LossType": {
+      "enum": [
+        "collision",
+        "weather",
+        "theft",
+        "vandalism",
+        "glass"
+      ],
+      "title": "LossType",
+      "type": "string"
+    },
+    "NodeName": {
+      "enum": [
+        "supervisor",
+        "extractor",
+        "investigator",
+        "reviewer",
+        "human_gate"
+      ],
+      "title": "NodeName",
+      "type": "string"
+    },
+    "PolicyRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "record_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[a-z0-9][a-z0-9-]*$",
+          "title": "Record Id",
+          "type": "string"
+        },
+        "policy_number": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[a-z0-9][a-z0-9-]*$",
+          "title": "Policy Number",
+          "type": "string"
+        },
+        "holder_name": {
+          "title": "Holder Name",
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/PolicyStatus"
+        },
+        "effective_from": {
+          "format": "date",
+          "title": "Effective From",
+          "type": "string"
+        },
+        "effective_to": {
+          "format": "date",
+          "title": "Effective To",
+          "type": "string"
+        },
+        "coverages": {
+          "items": {
+            "$ref": "#/$defs/Coverage"
+          },
+          "title": "Coverages",
+          "type": "array"
+        }
+      },
+      "required": [
+        "record_id",
+        "policy_number",
+        "holder_name",
+        "status",
+        "effective_from",
+        "effective_to",
+        "coverages"
+      ],
+      "title": "PolicyRecord",
+      "type": "object"
+    },
+    "PolicyStatus": {
+      "enum": [
+        "active",
+        "lapsed",
+        "cancelled"
+      ],
+      "title": "PolicyStatus",
+      "type": "string"
+    },
+    "PriorClaim": {
+      "additionalProperties": false,
+      "properties": {
+        "record_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[a-z0-9][a-z0-9-]*$",
+          "title": "Record Id",
+          "type": "string"
+        },
+        "policy_number": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[a-z0-9][a-z0-9-]*$",
+          "title": "Policy Number",
+          "type": "string"
+        },
+        "incident_date": {
+          "format": "date",
+          "title": "Incident Date",
+          "type": "string"
+        },
+        "loss_type": {
+          "$ref": "#/$defs/LossType"
+        },
+        "paid_cents": {
+          "description": "Amount in US cents",
+          "maximum": 100000000,
+          "minimum": 0,
+          "title": "Paid Cents",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "record_id",
+        "policy_number",
+        "incident_date",
+        "loss_type",
+        "paid_cents"
+      ],
+      "title": "PriorClaim",
+      "type": "object"
+    },
+    "Recommendation": {
+      "additionalProperties": false,
+      "properties": {
+        "evidence": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[a-z0-9][a-z0-9-]*$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Evidence",
+          "type": "array"
+        },
+        "rationale": {
+          "maxLength": 600,
+          "minLength": 1,
+          "title": "Rationale",
+          "type": "string"
+        },
+        "action": {
+          "$ref": "#/$defs/Action"
+        },
+        "payout_cents": {
+          "anyOf": [
+            {
+              "description": "Amount in US cents",
+              "maximum": 100000000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Payout Cents"
+        }
+      },
+      "required": [
+        "evidence",
+        "rationale",
+        "action",
+        "payout_cents"
+      ],
+      "title": "Recommendation",
+      "type": "object"
+    },
+    "ReviewDecision": {
+      "enum": [
+        "approve",
+        "send_back"
+      ],
+      "title": "ReviewDecision",
+      "type": "string"
+    },
+    "ReviewIssue": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/ReviewIssueCode"
+        },
+        "field": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Field"
+        },
+        "detail": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Detail",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "detail"
+      ],
+      "title": "ReviewIssue",
+      "type": "object"
+    },
+    "ReviewIssueCode": {
+      "enum": [
+        "unsupported_by_evidence",
+        "contradicts_evidence",
+        "missed_finding",
+        "wrong_amount",
+        "extraction_error"
+      ],
+      "title": "ReviewIssueCode",
+      "type": "string"
+    },
+    "ReviewTarget": {
+      "enum": [
+        "extractor",
+        "investigator"
+      ],
+      "title": "ReviewTarget",
+      "type": "string"
+    },
+    "ReviewVerdict": {
+      "additionalProperties": false,
+      "properties": {
+        "issues": {
+          "items": {
+            "$ref": "#/$defs/ReviewIssue"
+          },
+          "title": "Issues",
+          "type": "array"
+        },
+        "decision": {
+          "$ref": "#/$defs/ReviewDecision"
+        },
+        "send_back_to": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReviewTarget"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "issues",
+        "decision",
+        "send_back_to"
+      ],
+      "title": "ReviewVerdict",
+      "type": "object"
+    },
+    "RunStatus": {
+      "enum": [
+        "running",
+        "awaiting_human",
+        "completed",
+        "halted"
+      ],
+      "title": "RunStatus",
+      "type": "string"
+    },
+    "Severity": {
+      "enum": [
+        "info",
+        "warning",
+        "critical"
+      ],
+      "title": "Severity",
+      "type": "string"
+    },
+    "Usage": {
+      "additionalProperties": false,
+      "properties": {
+        "steps": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Steps",
+          "type": "integer"
+        },
+        "input_tokens": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Input Tokens",
+          "type": "integer"
+        },
+        "output_tokens": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Output Tokens",
+          "type": "integer"
+        },
+        "usd": {
+          "default": 0.0,
+          "minimum": 0,
+          "title": "Usd",
+          "type": "number"
+        }
+      },
+      "title": "Usage",
+      "type": "object"
+    },
+    "Vehicle": {
+      "additionalProperties": false,
+      "properties": {
+        "vin": {
+          "pattern": "^[A-HJ-NPR-Z0-9]{17}$",
+          "title": "Vin",
+          "type": "string"
+        },
+        "year": {
+          "maximum": 2100,
+          "minimum": 1950,
+          "title": "Year",
+          "type": "integer"
+        },
+        "make": {
+          "maxLength": 40,
+          "minLength": 1,
+          "title": "Make",
+          "type": "string"
+        },
+        "model": {
+          "maxLength": 40,
+          "minLength": 1,
+          "title": "Model",
+          "type": "string"
+        }
+      },
+      "required": [
+        "vin",
+        "year",
+        "make",
+        "model"
+      ],
+      "title": "Vehicle",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "claim_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "title": "Claim Id",
+      "type": "string"
+    },
+    "packet": {
+      "$ref": "#/$defs/ClaimPacket"
+    },
+    "limits": {
+      "$ref": "#/$defs/BudgetLimits",
+      "default": {
+        "max_steps": 12,
+        "max_tokens": 60000,
+        "max_usd": 0.05,
+        "max_send_backs": 2
+      }
+    },
+    "usage": {
+      "$ref": "#/$defs/Usage",
+      "default": {
+        "steps": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "usd": 0.0
+      }
+    },
+    "path": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/NodeName"
+      },
+      "title": "Path",
+      "type": "array"
+    },
+    "extraction": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Extraction"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "investigation": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Investigation"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "reviews": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/ReviewVerdict"
+      },
+      "title": "Reviews",
+      "type": "array"
+    },
+    "policy": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PolicyRecord"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "prior_claims": {
+      "anyOf": [
+        {
+          "items": {
+            "$ref": "#/$defs/PriorClaim"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Prior Claims"
+    },
+    "human_decision": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/HumanDecision"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "status": {
+      "$ref": "#/$defs/RunStatus",
+      "default": "running"
+    },
+    "halt_reason": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/HaltReason"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "claim_id",
+    "packet"
+  ],
+  "title": "ClaimState",
+  "type": "object"
+}

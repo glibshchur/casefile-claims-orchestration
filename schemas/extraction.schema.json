@@ -1,0 +1,185 @@
+{
+  "$defs": {
+    "DocumentKind": {
+      "enum": [
+        "fnol",
+        "repair_estimate",
+        "adjuster_notes",
+        "police_report"
+      ],
+      "title": "DocumentKind",
+      "type": "string"
+    },
+    "LineItem": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "category": {
+          "$ref": "#/$defs/LineItemCategory"
+        },
+        "amount_cents": {
+          "description": "Amount in US cents",
+          "maximum": 100000000,
+          "minimum": 0,
+          "title": "Amount Cents",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "description",
+        "category",
+        "amount_cents"
+      ],
+      "title": "LineItem",
+      "type": "object"
+    },
+    "LineItemCategory": {
+      "enum": [
+        "parts",
+        "labor",
+        "paint",
+        "other"
+      ],
+      "title": "LineItemCategory",
+      "type": "string"
+    },
+    "LossType": {
+      "enum": [
+        "collision",
+        "weather",
+        "theft",
+        "vandalism",
+        "glass"
+      ],
+      "title": "LossType",
+      "type": "string"
+    },
+    "Vehicle": {
+      "additionalProperties": false,
+      "properties": {
+        "vin": {
+          "pattern": "^[A-HJ-NPR-Z0-9]{17}$",
+          "title": "Vin",
+          "type": "string"
+        },
+        "year": {
+          "maximum": 2100,
+          "minimum": 1950,
+          "title": "Year",
+          "type": "integer"
+        },
+        "make": {
+          "maxLength": 40,
+          "minLength": 1,
+          "title": "Make",
+          "type": "string"
+        },
+        "model": {
+          "maxLength": 40,
+          "minLength": 1,
+          "title": "Model",
+          "type": "string"
+        }
+      },
+      "required": [
+        "vin",
+        "year",
+        "make",
+        "model"
+      ],
+      "title": "Vehicle",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Facts as the documents state them. Not checked yet; that's the investigator's job.",
+  "properties": {
+    "source_doc_ids": {
+      "items": {
+        "maxLength": 64,
+        "minLength": 1,
+        "pattern": "^[a-z0-9][a-z0-9-]*$",
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Source Doc Ids",
+      "type": "array"
+    },
+    "policy_number": {
+      "maxLength": 64,
+      "minLength": 1,
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "title": "Policy Number",
+      "type": "string"
+    },
+    "incident_date": {
+      "format": "date",
+      "title": "Incident Date",
+      "type": "string"
+    },
+    "reported_date": {
+      "format": "date",
+      "title": "Reported Date",
+      "type": "string"
+    },
+    "loss_type": {
+      "$ref": "#/$defs/LossType"
+    },
+    "vehicle": {
+      "$ref": "#/$defs/Vehicle"
+    },
+    "incident_summary": {
+      "maxLength": 600,
+      "minLength": 1,
+      "title": "Incident Summary",
+      "type": "string"
+    },
+    "estimate_line_items": {
+      "items": {
+        "$ref": "#/$defs/LineItem"
+      },
+      "title": "Estimate Line Items",
+      "type": "array"
+    },
+    "estimate_total_cents": {
+      "anyOf": [
+        {
+          "description": "Amount in US cents",
+          "maximum": 100000000,
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Estimate Total Cents"
+    },
+    "missing_documents": {
+      "items": {
+        "$ref": "#/$defs/DocumentKind"
+      },
+      "title": "Missing Documents",
+      "type": "array"
+    }
+  },
+  "required": [
+    "source_doc_ids",
+    "policy_number",
+    "incident_date",
+    "reported_date",
+    "loss_type",
+    "vehicle",
+    "incident_summary",
+    "estimate_line_items",
+    "estimate_total_cents",
+    "missing_documents"
+  ],
+  "title": "Extraction",
+  "type": "object"
+}

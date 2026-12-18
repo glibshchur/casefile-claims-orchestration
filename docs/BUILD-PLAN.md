@@ -6,18 +6,18 @@ the termination conditions are written and tested before any agent makes a model
 
 ## Steps
 
-| # | Step | What lands | Why it comes here |
-|---|------|------------|-------------------|
-| 0 | Scaffold | uv project, ruff, pytest, CI, this plan | CI is green from commit one, so every later step proves it didn't break the last one. |
-| 1 | Contracts | Typed claim state and handoff schemas (Pydantic, exported as JSON Schema) | Every other piece reads or writes this object. Changing it late means rewriting every agent. |
-| 2 | Eval first | Seed claim packets, the expected outcome per claim, a scorer for run records | If the outcome can't be scored, it can't be claimed. The scorer exists before the thing it scores. |
-| 3 | Bounds | Token and dollar budget, max step count, reviewer loop guard, cost meter | Tested against a deliberately looping fake, with no model involved. The ceiling is code, not hope. |
-| 4 | Model client | One interface: a Gemini adapter, a scripted fake, a recorder for replay | Tests and CI run with no key. Replay needs recorded model outputs, since models are not deterministic. |
-| 5 | Agents and graph | Supervisor, extractor, investigator, reviewer in LangGraph, guards on the edges | Agents arrive only now, inside limits that already exist and are already tested. |
-| 6 | State store | Postgres in Docker, a snapshot per step keyed by claim and step | Makes resume and replay real: a run is a sequence of stored states, not process memory. |
-| 7 | Human gate | Hard interrupt before any payout recommendation or claims-system write | Blocking, not advisory. The graph cannot reach a payout without a recorded approval. |
-| 8 | Tracing | OpenTelemetry span per node; node path exported per run | The ship gate wants the exact path of every run, read from the trace, not from logs. |
-| 9 | Ship gate | 30 claims run and recorded, one replay, cost chart, single-prompt baseline, README and TRADEOFF | The numbers and the recommendation are what a reviewer actually reads. |
+| # | Step | What lands | Why it comes here | Status |
+|---|------|------------|-------------------|--------|
+| 0 | Scaffold | uv project, ruff, pytest, CI, this plan | CI is green from commit one, so every later step proves it didn't break the last one. | done |
+| 1 | Contracts | Typed claim state and handoff schemas (Pydantic, exported as JSON Schema) | Every other piece reads or writes this object. Changing it late means rewriting every agent. | done |
+| 2 | Eval first | Seed claim packets, the expected outcome per claim, a scorer for run records | If the outcome can't be scored, it can't be claimed. The scorer exists before the thing it scores. | |
+| 3 | Bounds | Token and dollar budget, max step count, reviewer loop guard, cost meter | Tested against a deliberately looping fake, with no model involved. The ceiling is code, not hope. | |
+| 4 | Model client | One interface: a Gemini adapter, a scripted fake, a recorder for replay | Tests and CI run with no key. Replay needs recorded model outputs, since models are not deterministic. | |
+| 5 | Agents and graph | Supervisor, extractor, investigator, reviewer in LangGraph, guards on the edges | Agents arrive only now, inside limits that already exist and are already tested. | |
+| 6 | State store | Postgres in Docker, a snapshot per step keyed by claim and step | Makes resume and replay real: a run is a sequence of stored states, not process memory. | |
+| 7 | Human gate | Hard interrupt before any payout recommendation or claims-system write | Blocking, not advisory. The graph cannot reach a payout without a recorded approval. | |
+| 8 | Tracing | OpenTelemetry span per node; node path exported per run | The ship gate wants the exact path of every run, read from the trace, not from logs. | |
+| 9 | Ship gate | 30 claims run and recorded, one replay, cost chart, single-prompt baseline, README and TRADEOFF | The numbers and the recommendation are what a reviewer actually reads. | |
 
 ## Decisions
 
@@ -39,6 +39,33 @@ the SDK directly. Swapping providers means one new adapter, and tests use a scri
 **Postgres for claim state, not Redis.** Snapshots must survive restarts and be queryable per
 claim and per step after the fact (replay, audit). That is durable, relational data. Given up:
 Redis's lower latency, which doesn't matter at 900 claims a day.
+
+**Contracts grouped by trust level (step 1).** `packet` is what the claimant submitted
+(untrusted), `records` is what code fetched from systems of record (trusted), `handoffs` is what
+agents produced (accepted only after validation), and `state` binds them. The numbers that bound
+a payout (limit, deductible, policy period) come only from `records`, never retyped by a model.
+
+**Invariants live in the state, not in prompts (step 1).** Citations must name documents or
+records that exist in this claim; a payout can't exceed `min(limit, estimate) - deductible`;
+nothing pays on a lapsed or non-covering policy; the human gate is unreachable without a
+reviewer approval; nothing completes without a recorded human decision. Any model output that
+would break one is refused when the state is built. Given up: some flexibility, e.g. a reviewer
+can't approve an unusual payout the rules don't allow. That is the point.
+
+**Immutable state, changed only through `evolve` (step 1).** Every step yields a new, fully
+validated value, which is exactly what the store snapshots and a replay compares. Given up: the
+convenience of mutating a dict in a node. LangGraph integration in step 5 has to respect this.
+
+**Closed enums for findings and review issues (step 1).** The loop guard (step 3) and the eval
+(step 2) match on codes, not prose. Given up: findings that don't fit a code. When one appears,
+the enum grows in a reviewed commit, rather than the model writing free text.
+
+**Integer cents for money owed; float USD for model cost (step 1).** A payout must add up to the
+cent; a cost estimate is a measurement.
+
+**Known risk for step 4:** the exported schemas use `$ref` and `anyOf` (for nullable fields).
+Check which JSON Schema features Gemini's structured output accepts before relying on them as
+the response schema; flatten in the adapter if needed, never in the contracts.
 
 **Synthetic claim packets.** No public auto-claims corpus exists. That is acceptable here because
 the claim being proved is orchestration (bounded, observable, replayable), not extraction

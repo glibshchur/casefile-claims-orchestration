@@ -1,0 +1,94 @@
+{
+  "$defs": {
+    "ReviewDecision": {
+      "enum": [
+        "approve",
+        "send_back"
+      ],
+      "title": "ReviewDecision",
+      "type": "string"
+    },
+    "ReviewIssue": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/ReviewIssueCode"
+        },
+        "field": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Field"
+        },
+        "detail": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Detail",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "detail"
+      ],
+      "title": "ReviewIssue",
+      "type": "object"
+    },
+    "ReviewIssueCode": {
+      "enum": [
+        "unsupported_by_evidence",
+        "contradicts_evidence",
+        "missed_finding",
+        "wrong_amount",
+        "extraction_error"
+      ],
+      "title": "ReviewIssueCode",
+      "type": "string"
+    },
+    "ReviewTarget": {
+      "enum": [
+        "extractor",
+        "investigator"
+      ],
+      "title": "ReviewTarget",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "issues": {
+      "items": {
+        "$ref": "#/$defs/ReviewIssue"
+      },
+      "title": "Issues",
+      "type": "array"
+    },
+    "decision": {
+      "$ref": "#/$defs/ReviewDecision"
+    },
+    "send_back_to": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ReviewTarget"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "issues",
+    "decision",
+    "send_back_to"
+  ],
+  "title": "ReviewVerdict",
+  "type": "object"
+}

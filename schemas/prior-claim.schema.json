@@ -1,0 +1,56 @@
+{
+  "$defs": {
+    "LossType": {
+      "enum": [
+        "collision",
+        "weather",
+        "theft",
+        "vandalism",
+        "glass"
+      ],
+      "title": "LossType",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "record_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "title": "Record Id",
+      "type": "string"
+    },
+    "policy_number": {
+      "maxLength": 64,
+      "minLength": 1,
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "title": "Policy Number",
+      "type": "string"
+    },
+    "incident_date": {
+      "format": "date",
+      "title": "Incident Date",
+      "type": "string"
+    },
+    "loss_type": {
+      "$ref": "#/$defs/LossType"
+    },
+    "paid_cents": {
+      "description": "Amount in US cents",
+      "maximum": 100000000,
+      "minimum": 0,
+      "title": "Paid Cents",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "record_id",
+    "policy_number",
+    "incident_date",
+    "loss_type",
+    "paid_cents"
+  ],
+  "title": "PriorClaim",
+  "type": "object"
+}

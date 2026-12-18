@@ -1,0 +1,42 @@
+{
+  "additionalProperties": false,
+  "description": "Recorded by a person at the approval gate. The only way a claim reaches COMPLETED.",
+  "properties": {
+    "approver": {
+      "maxLength": 64,
+      "minLength": 1,
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "title": "Approver",
+      "type": "string"
+    },
+    "approved": {
+      "title": "Approved",
+      "type": "boolean"
+    },
+    "note": {
+      "anyOf": [
+        {
+          "maxLength": 600,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Note"
+    },
+    "decided_at": {
+      "format": "date-time",
+      "title": "Decided At",
+      "type": "string"
+    }
+  },
+  "required": [
+    "approver",
+    "approved",
+    "decided_at"
+  ],
+  "title": "HumanDecision",
+  "type": "object"
+}

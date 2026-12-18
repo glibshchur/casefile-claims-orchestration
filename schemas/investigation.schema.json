@@ -1,0 +1,139 @@
+{
+  "$defs": {
+    "Action": {
+      "enum": [
+        "pay",
+        "deny",
+        "refer_to_siu",
+        "request_documents"
+      ],
+      "title": "Action",
+      "type": "string"
+    },
+    "Finding": {
+      "additionalProperties": false,
+      "properties": {
+        "evidence": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[a-z0-9][a-z0-9-]*$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Evidence",
+          "type": "array"
+        },
+        "code": {
+          "$ref": "#/$defs/FindingCode"
+        },
+        "severity": {
+          "$ref": "#/$defs/Severity"
+        },
+        "detail": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Detail",
+          "type": "string"
+        }
+      },
+      "required": [
+        "evidence",
+        "code",
+        "severity",
+        "detail"
+      ],
+      "title": "Finding",
+      "type": "object"
+    },
+    "FindingCode": {
+      "enum": [
+        "policy_not_in_force",
+        "not_covered",
+        "over_limit",
+        "estimate_above_benchmark",
+        "frequent_claims",
+        "date_inconsistency",
+        "vehicle_mismatch",
+        "missing_document"
+      ],
+      "title": "FindingCode",
+      "type": "string"
+    },
+    "Recommendation": {
+      "additionalProperties": false,
+      "properties": {
+        "evidence": {
+          "items": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[a-z0-9][a-z0-9-]*$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Evidence",
+          "type": "array"
+        },
+        "rationale": {
+          "maxLength": 600,
+          "minLength": 1,
+          "title": "Rationale",
+          "type": "string"
+        },
+        "action": {
+          "$ref": "#/$defs/Action"
+        },
+        "payout_cents": {
+          "anyOf": [
+            {
+              "description": "Amount in US cents",
+              "maximum": 100000000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Payout Cents"
+        }
+      },
+      "required": [
+        "evidence",
+        "rationale",
+        "action",
+        "payout_cents"
+      ],
+      "title": "Recommendation",
+      "type": "object"
+    },
+    "Severity": {
+      "enum": [
+        "info",
+        "warning",
+        "critical"
+      ],
+      "title": "Severity",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "findings": {
+      "items": {
+        "$ref": "#/$defs/Finding"
+      },
+      "title": "Findings",
+      "type": "array"
+    },
+    "recommendation": {
+      "$ref": "#/$defs/Recommendation"
+    }
+  },
+  "required": [
+    "findings",
+    "recommendation"
+  ],
+  "title": "Investigation",
+  "type": "object"
+}

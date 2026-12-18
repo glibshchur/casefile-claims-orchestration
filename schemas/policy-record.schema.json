@@ -1,0 +1,102 @@
+{
+  "$defs": {
+    "Coverage": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/CoverageKind"
+        },
+        "limit_cents": {
+          "description": "Amount in US cents",
+          "maximum": 100000000,
+          "minimum": 0,
+          "title": "Limit Cents",
+          "type": "integer"
+        },
+        "deductible_cents": {
+          "description": "Amount in US cents",
+          "maximum": 100000000,
+          "minimum": 0,
+          "title": "Deductible Cents",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "kind",
+        "limit_cents",
+        "deductible_cents"
+      ],
+      "title": "Coverage",
+      "type": "object"
+    },
+    "CoverageKind": {
+      "enum": [
+        "collision",
+        "comprehensive"
+      ],
+      "title": "CoverageKind",
+      "type": "string"
+    },
+    "PolicyStatus": {
+      "enum": [
+        "active",
+        "lapsed",
+        "cancelled"
+      ],
+      "title": "PolicyStatus",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "record_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "title": "Record Id",
+      "type": "string"
+    },
+    "policy_number": {
+      "maxLength": 64,
+      "minLength": 1,
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "title": "Policy Number",
+      "type": "string"
+    },
+    "holder_name": {
+      "title": "Holder Name",
+      "type": "string"
+    },
+    "status": {
+      "$ref": "#/$defs/PolicyStatus"
+    },
+    "effective_from": {
+      "format": "date",
+      "title": "Effective From",
+      "type": "string"
+    },
+    "effective_to": {
+      "format": "date",
+      "title": "Effective To",
+      "type": "string"
+    },
+    "coverages": {
+      "items": {
+        "$ref": "#/$defs/Coverage"
+      },
+      "title": "Coverages",
+      "type": "array"
+    }
+  },
+  "required": [
+    "record_id",
+    "policy_number",
+    "holder_name",
+    "status",
+    "effective_from",
+    "effective_to",
+    "coverages"
+  ],
+  "title": "PolicyRecord",
+  "type": "object"
+}

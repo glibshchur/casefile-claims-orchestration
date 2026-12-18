@@ -1,0 +1,195 @@
+"""The claim state: the one object every node reads and the store snapshots after every step.
+
+The state is immutable. A node never edits it; it returns changes, and ``evolve`` builds a
+new state and re-checks every invariant on the whole object. So an invalid state can't be
+built, and each step leaves behind a complete, self-contained value to snapshot and replay.
+
+The invariants below are the rules no model output may break, whatever it says:
+citations must point at real documents and records, a payout can't exceed what the policy
+and the estimate allow, and nothing completes without a recorded human decision.
+"""
+
+from __future__ import annotations
+
+from enum import StrEnum
+from typing import Any, Literal
+
+from pydantic import Field, model_validator
+
+from casefile.contracts.base import Contract, Identifier
+from casefile.contracts.handoffs import (
+    Action,
+    Extraction,
+    HumanDecision,
+    Investigation,
+    ReviewDecision,
+    ReviewVerdict,
+)
+from casefile.contracts.packet import ClaimPacket
+from casefile.contracts.records import PolicyRecord, PriorClaim, coverage_kind_for
+
+SCHEMA_VERSION = 1
+
+
+class NodeName(StrEnum):
+    SUPERVISOR = "supervisor"
+    EXTRACTOR = "extractor"
+    INVESTIGATOR = "investigator"
+    REVIEWER = "reviewer"
+    HUMAN_GATE = "human_gate"
+
+
+class RunStatus(StrEnum):
+    RUNNING = "running"
+    AWAITING_HUMAN = "awaiting_human"  # paused at the gate; resumes when a person decides
+    COMPLETED = "completed"  # a person approved or rejected the recommendation
+    HALTED = "halted"  # a bound tripped; the claim goes to a human adjuster as-is
+
+
+class HaltReason(StrEnum):
+    MAX_STEPS = "max_steps"
+    TOKEN_BUDGET = "token_budget"
+    USD_BUDGET = "usd_budget"
+    REVIEW_LOOP = "review_loop"
+    INVALID_OUTPUT = "invalid_output"
+
+
+class BudgetLimits(Contract):
+    """Stored in the state, not read from config at run time.
+
+    A replay has to run under the limits the original run had. If limits lived in config,
+    raising a limit next month would make last month's snapshots replay differently.
+    Defaults are placeholders until step 3 sets them from measured runs.
+    """
+
+    max_steps: int = Field(default=12, ge=1)
+    max_tokens: int = Field(default=60_000, ge=1)
+    max_usd: float = Field(default=0.05, gt=0)
+    max_send_backs: int = Field(default=2, ge=0)
+
+
+class Usage(Contract):
+    steps: int = Field(default=0, ge=0)
+    input_tokens: int = Field(default=0, ge=0)
+    output_tokens: int = Field(default=0, ge=0)
+    usd: float = Field(default=0.0, ge=0)
+
+
+class ClaimState(Contract):
+    schema_version: Literal[1] = SCHEMA_VERSION
+    claim_id: Identifier
+    packet: ClaimPacket
+    limits: BudgetLimits = BudgetLimits()
+    usage: Usage = Usage()
+    path: tuple[NodeName, ...] = ()
+
+    # Written by agents (validated handoffs).
+    extraction: Extraction | None = None
+    investigation: Investigation | None = None
+    reviews: tuple[ReviewVerdict, ...] = ()
+
+    # Written by code from systems of record. None means "not fetched yet";
+    # an empty tuple of prior claims means "fetched, and there are none".
+    policy: PolicyRecord | None = None
+    prior_claims: tuple[PriorClaim, ...] | None = None
+
+    # Written by a person.
+    human_decision: HumanDecision | None = None
+
+    status: RunStatus = RunStatus.RUNNING
+    halt_reason: HaltReason | None = None
+
+    def evolve(self, **changes: Any) -> ClaimState:
+        """Return a new state with ``changes`` applied, re-validated as a whole."""
+        current = {name: getattr(self, name) for name in type(self).model_fields}
+        return type(self).model_validate(current | changes)
+
+    def evidence_ids(self) -> frozenset[str]:
+        """Every id an agent may cite: packet documents plus records fetched so far."""
+        ids = set(self.packet.doc_ids)
+        if self.policy is not None:
+            ids.add(self.policy.record_id)
+        ids.update(c.record_id for c in self.prior_claims or ())
+        return frozenset(ids)
+
+    @property
+    def last_review(self) -> ReviewVerdict | None:
+        return self.reviews[-1] if self.reviews else None
+
+    # --- invariants -------------------------------------------------------------------
+
+    @model_validator(mode="after")
+    def _invariants(self) -> ClaimState:
+        self._check_identity()
+        self._check_order()
+        self._check_citations()
+        self._check_payout()
+        self._check_status()
+        return self
+
+    def _check_identity(self) -> None:
+        if self.packet.claim_id != self.claim_id:
+            raise ValueError("packet belongs to a different claim")
+        if (
+            self.policy
+            and self.extraction
+            and self.policy.policy_number != (self.extraction.policy_number)
+        ):
+            raise ValueError("policy record fetched for a different policy number")
+
+    def _check_order(self) -> None:
+        if self.investigation is not None and self.extraction is None:
+            raise ValueError("investigation before extraction")
+        if self.reviews and self.investigation is None:
+            raise ValueError("review before investigation")
+        if self.human_decision is not None and self.investigation is None:
+            raise ValueError("human decision with nothing to decide on")
+
+    def _check_citations(self) -> None:
+        if self.extraction is not None:
+            # The extractor only sees the packet, so it may only cite packet documents.
+            unknown = set(self.extraction.source_doc_ids) - self.packet.doc_ids
+            if unknown:
+                raise ValueError(f"extraction cites unknown documents: {sorted(unknown)}")
+        if self.investigation is not None:
+            known = self.evidence_ids()
+            cited = {i for f in self.investigation.findings for i in f.evidence}
+            cited |= set(self.investigation.recommendation.evidence)
+            unknown = cited - known
+            if unknown:
+                raise ValueError(f"investigation cites unknown evidence: {sorted(unknown)}")
+
+    def _check_payout(self) -> None:
+        if self.investigation is None:
+            return
+        rec = self.investigation.recommendation
+        if rec.action is not Action.PAY:
+            return
+        assert self.extraction is not None  # guaranteed by _check_order
+        if self.policy is None:
+            raise ValueError("cannot recommend payment without a policy record")
+        if not self.policy.in_force_on(self.extraction.incident_date):
+            raise ValueError("cannot recommend payment: policy not in force on incident date")
+        coverage = self.policy.coverage(coverage_kind_for(self.extraction.loss_type))
+        if coverage is None:
+            raise ValueError("cannot recommend payment: loss type not covered")
+        if self.extraction.estimate_total_cents is None:
+            raise ValueError("cannot recommend payment without a repair estimate")
+        ceiling = (
+            min(coverage.limit_cents, self.extraction.estimate_total_cents)
+            - coverage.deductible_cents
+        )
+        assert rec.payout_cents is not None  # guaranteed by Recommendation
+        if rec.payout_cents > ceiling:
+            raise ValueError(f"payout {rec.payout_cents} exceeds ceiling {ceiling} (cents)")
+
+    def _check_status(self) -> None:
+        if (self.status is RunStatus.HALTED) != (self.halt_reason is not None):
+            raise ValueError("a halt reason is set exactly when the run is halted")
+        if (self.status is RunStatus.COMPLETED) != (self.human_decision is not None):
+            raise ValueError("a run completes exactly when a human has decided")
+        if self.status in (RunStatus.AWAITING_HUMAN, RunStatus.COMPLETED):
+            # The gate is only reachable through a reviewer approval.
+            last = self.last_review
+            if last is None or last.decision is not ReviewDecision.APPROVE:
+                raise ValueError("the human gate needs the reviewer's latest verdict to approve")
