@@ -60,10 +60,14 @@ class BudgetLimits(Contract):
 
     A replay has to run under the limits the original run had. If limits lived in config,
     raising a limit next month would make last month's snapshots replay differently.
-    Defaults are placeholders until step 3 sets them from measured runs.
+    ``max_steps`` counts every node visit, supervisor included. The longest legitimate run is
+    8 steps plus 6 per send-back (a send-back to the extractor redoes extraction, investigation
+    and review, each behind a supervisor step), so 20 covers two send-backs. It is a backstop:
+    in a correct run the loop guard (``max_send_backs``) always stops a loop first.
+    Token and dollar defaults are placeholders until step 9 measures real runs.
     """
 
-    max_steps: int = Field(default=12, ge=1)
+    max_steps: int = Field(default=20, ge=1)
     max_tokens: int = Field(default=60_000, ge=1)
     max_usd: float = Field(default=0.05, gt=0)
     max_send_backs: int = Field(default=2, ge=0)
@@ -125,8 +129,17 @@ class ClaimState(Contract):
         self._check_order()
         self._check_citations()
         self._check_payout()
+        self._check_steps()
         self._check_status()
         return self
+
+    def _check_steps(self) -> None:
+        # The step count can't drift from the path, and no state can hold a longer path than
+        # its limit allows. A driver with a bug in its guard still can't build one.
+        if self.usage.steps != len(self.path):
+            raise ValueError("usage.steps must equal the number of nodes in the path")
+        if len(self.path) > self.limits.max_steps:
+            raise ValueError(f"path is longer than max_steps ({self.limits.max_steps})")
 
     def _check_identity(self) -> None:
         if self.packet.claim_id != self.claim_id:

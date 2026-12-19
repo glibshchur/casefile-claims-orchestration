@@ -11,7 +11,7 @@ the termination conditions are written and tested before any agent makes a model
 | 0 | Scaffold | uv project, ruff, pytest, CI, this plan | CI is green from commit one, so every later step proves it didn't break the last one. | done |
 | 1 | Contracts | Typed claim state and handoff schemas (Pydantic, exported as JSON Schema) | Every other piece reads or writes this object. Changing it late means rewriting every agent. | done |
 | 2 | Eval first | Seed claim packets, the expected outcome per claim, a scorer for run records | If the outcome can't be scored, it can't be claimed. The scorer exists before the thing it scores. | done |
-| 3 | Bounds | Token and dollar budget, max step count, reviewer loop guard, cost meter | Tested against a deliberately looping fake, with no model involved. The ceiling is code, not hope. | |
+| 3 | Bounds | Token and dollar budget, max step count, reviewer loop guard, cost meter | Tested against a deliberately looping fake, with no model involved. The ceiling is code, not hope. | done |
 | 4 | Model client | One interface: a Gemini adapter, a scripted fake, a recorder for replay | Tests and CI run with no key. Replay needs recorded model outputs, since models are not deterministic. | |
 | 5 | Agents and graph | Supervisor, extractor, investigator, reviewer in LangGraph, guards on the edges | Agents arrive only now, inside limits that already exist and are already tested. | |
 | 6 | State store | Postgres in Docker, a snapshot per step keyed by claim and step | Makes resume and replay real: a run is a sequence of stored states, not process memory. | |
@@ -91,3 +91,34 @@ a halted run was never shown to anyone.
 
 **The grader is tested at both ends (step 2).** A perfect run must score 100% and an empty run
 0%, on every case. The empty run is committed as the first result: `results/2026-12-18-null.json`.
+
+**The supervisor is plain code, not a model (step 3).** Its jobs are routing and enforcing
+limits, and both must be predictable: the same state must always lead to the same next step,
+or a replay can't reach the same end. Routing is a function of the typed state (a five-line
+transition table in `supervisor.py`), so a model there adds cost and a new way to loop while
+deciding nothing code can't. The three specialists are the model-backed agents. Given up: a
+literal reading of "four agents". Would change if routing ever needed judgment the state can't
+express, such as choosing between several specialists for an unusual claim.
+
+**Budget is checked before each model call, not only after (step 3).** A limit checked only
+after the fact can always be overshot by the last call. So each call's output is capped at
+what the remaining budget can pay for, and a call that can't afford a useful answer (256
+tokens) is never made. Whatever the provider then reports is charged, even past the cap, and
+the next check halts the run: trust the cap, verify the bill. The cap rounds down, never up.
+
+**The loop guard matches complaints, not wording (step 3).** A send-back's fingerprint is its
+target, issue codes and fields. The same fingerprint twice halts the run at once: the
+specialist was told what was wrong and couldn't fix it, so a third try buys the same answer.
+More than `max_send_backs` send-backs halts it too, even if each complaint was new. This is
+where the closed enums from step 1 pay off: comparing prose complaints would need a model.
+
+**`max_steps = 20`, derived, not guessed (step 3).** A run is 8 steps plus 6 per send-back
+(the extractor case is the longest), so two send-backs take exactly 20. The step limit is a
+backstop that never binds in a correct run; a test proves the longest legal run still fits.
+The state also refuses to hold a path longer than `max_steps`, so even a buggy driver can't
+build an over-long run.
+
+**Limits are tested by trying to break them (step 3).** Fake workers that loop forever, repeat
+complaints, invent new ones, overspend, and ignore the output cap; plus 300 random runs with
+random limits and costs, each of which must stop within every limit. Each guard was switched
+off once to confirm the tests fail without it (99 to 153 failures each).

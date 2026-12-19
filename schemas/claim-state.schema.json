@@ -12,10 +12,10 @@
     },
     "BudgetLimits": {
       "additionalProperties": false,
-      "description": "Stored in the state, not read from config at run time.\n\nA replay has to run under the limits the original run had. If limits lived in config,\nraising a limit next month would make last month's snapshots replay differently.\nDefaults are placeholders until step 3 sets them from measured runs.",
+      "description": "Stored in the state, not read from config at run time.\n\nA replay has to run under the limits the original run had. If limits lived in config,\nraising a limit next month would make last month's snapshots replay differently.\n``max_steps`` counts every node visit, supervisor included. The longest legitimate run is\n8 steps plus 6 per send-back (a send-back to the extractor redoes extraction, investigation\nand review, each behind a supervisor step), so 20 covers two send-backs. It is a backstop:\nin a correct run the loop guard (``max_send_backs``) always stops a loop first.\nToken and dollar defaults are placeholders until step 9 measures real runs.",
       "properties": {
         "max_steps": {
-          "default": 12,
+          "default": 20,
           "minimum": 1,
           "title": "Max Steps",
           "type": "integer"
@@ -774,7 +774,7 @@
     "limits": {
       "$ref": "#/$defs/BudgetLimits",
       "default": {
-        "max_steps": 12,
+        "max_steps": 20,
         "max_tokens": 60000,
         "max_usd": 0.05,
         "max_send_backs": 2
