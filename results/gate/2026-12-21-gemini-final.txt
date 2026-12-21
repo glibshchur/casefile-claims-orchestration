@@ -1,0 +1,80 @@
+The human gate on two claims from the final run (results/2026-12-21-gemini-final.json), 2026-12-21.
+
+clm-1010 is the final run's one miss: the extractor labelled the police report's recovery
+date (10/18) as a loss date, so code reported two loss dates that disagree, and the
+investigator asked for documents on a claim that should be paid. No money was at stake. The
+adjuster sees the dates agree and rejects the recommendation.
+
+$ uv run python -m casefile.runs review clm-1010-18f99d98
+clm-1010: awaiting_human, 8 steps, $0.0044, snapshot 8
+
+Recommendation: REQUEST_DOCUMENTS
+  There is a date inconsistency between the FNOL (loss date 10/16/2026) and the police report. Since there are fewer than three prior claims, the finding of a date inconsistency requires requesting documents or clarification rather than an SIU referral, falling under rule 3.
+  evidence: doc-1010-fnol, doc-1010-police
+Findings:
+  [critical] date_inconsistency: The FNOL states the loss date as 10/16/2026, while the police report lists the loss/recovery details inconsistently with a report date/recovery date of 10/18/2026, creating a date discrepancy between documents.
+      evidence: doc-1010-fnol, doc-1010-police
+Reviewer: approved after 0 send-back(s)
+
+$ uv run python -m casefile.runs decide clm-1010-18f99d98 --seen 8 --approver adj-mlopez --reject --note 10/18 is the recovery date in the police report, not the loss. The dates agree: pay.
+clm-1010: completed, 8 steps, $0.0044, snapshot 9
+
+Recommendation: REQUEST_DOCUMENTS
+  There is a date inconsistency between the FNOL (loss date 10/16/2026) and the police report. Since there are fewer than three prior claims, the finding of a date inconsistency requires requesting documents or clarification rather than an SIU referral, falling under rule 3.
+  evidence: doc-1010-fnol, doc-1010-police
+Findings:
+  [critical] date_inconsistency: The FNOL states the loss date as 10/16/2026, while the police report lists the loss/recovery details inconsistently with a report date/recovery date of 10/18/2026, creating a date discrepancy between documents.
+      evidence: doc-1010-fnol, doc-1010-police
+Reviewer: approved after 0 send-back(s)
+Decision: REJECTED by adj-mlopez at 2026-12-21 21:49 UTC
+  note: 10/18 is the recovery date in the police report, not the loss. The dates agree: pay.
+
+$ uv run python -m casefile.runs settle clm-1010-18f99d98
+refused: clm-1010 was rejected by adj-mlopez
+
+clm-1001 is a clean collision. The adjuster approves it and it is written to the claims
+system. Running settle again (as after a crash) writes nothing new: the same claims-system
+id comes back each time.
+
+$ uv run python -m casefile.runs review clm-1001-50828c8e
+clm-1001: awaiting_human, 8 steps, $0.0035, snapshot 8
+
+Recommendation: PAY $1,840.00
+  The policy was active on the date of loss, collision coverage applies, there are no prior claims, no missing documents, and no inconsistencies. The maximum payable amount after subtracting the 500.00 dollar deductible is 1,840.00 dollars (184000 cents).
+  evidence: doc-1001-fnol, doc-1001-estimate, rec-pol-30418
+Findings: none
+Reviewer: approved after 0 send-back(s)
+
+$ uv run python -m casefile.runs decide clm-1001-50828c8e --seen 8 --approver adj-mlopez --approve
+clm-1001: completed, 8 steps, $0.0035, snapshot 10
+
+Recommendation: PAY $1,840.00
+  The policy was active on the date of loss, collision coverage applies, there are no prior claims, no missing documents, and no inconsistencies. The maximum payable amount after subtracting the 500.00 dollar deductible is 1,840.00 dollars (184000 cents).
+  evidence: doc-1001-fnol, doc-1001-estimate, rec-pol-30418
+Findings: none
+Reviewer: approved after 0 send-back(s)
+Decision: APPROVED by adj-mlopez at 2026-12-21 21:49 UTC
+Written to the claims system: cs-7ae458507a47
+
+$ uv run python -m casefile.runs settle clm-1001-50828c8e
+clm-1001: completed, 8 steps, $0.0035, snapshot 10
+
+Recommendation: PAY $1,840.00
+  The policy was active on the date of loss, collision coverage applies, there are no prior claims, no missing documents, and no inconsistencies. The maximum payable amount after subtracting the 500.00 dollar deductible is 1,840.00 dollars (184000 cents).
+  evidence: doc-1001-fnol, doc-1001-estimate, rec-pol-30418
+Findings: none
+Reviewer: approved after 0 send-back(s)
+Decision: APPROVED by adj-mlopez at 2026-12-21 21:49 UTC
+Written to the claims system: cs-7ae458507a47
+
+$ uv run python -m casefile.runs settle clm-1001-50828c8e
+clm-1001: completed, 8 steps, $0.0035, snapshot 10
+
+Recommendation: PAY $1,840.00
+  The policy was active on the date of loss, collision coverage applies, there are no prior claims, no missing documents, and no inconsistencies. The maximum payable amount after subtracting the 500.00 dollar deductible is 1,840.00 dollars (184000 cents).
+  evidence: doc-1001-fnol, doc-1001-estimate, rec-pol-30418
+Findings: none
+Reviewer: approved after 0 send-back(s)
+Decision: APPROVED by adj-mlopez at 2026-12-21 21:49 UTC
+Written to the claims system: cs-7ae458507a47
+
