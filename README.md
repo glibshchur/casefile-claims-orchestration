@@ -55,7 +55,7 @@ uv run python -m casefile.runs settle <run_id>           # write an approved cla
 make traces RESULTS=results/2026-12-21-gemini-reviewer-reasons-medium-2.json  # paths from traces
 uv run python -m casefile.eval.compare results/*.json   # any runs side by side
 make chart                 # redraw the cost chart from the results files
-make ui RESULTS=results/2026-12-21-gemini-reviewer-reasons-medium-2.json  # review UI, http://127.0.0.1:8000
+make ui RESULTS=results/2026-12-21-gemini-reviewer-reasons-medium-2.json  # review and decide in a browser, http://127.0.0.1:8000
 make jaeger                # optional trace viewer at http://localhost:16686
 ```
 
@@ -68,6 +68,12 @@ step limit terminate the graph in code, and a human approval gate sits in front 
 recommendation and every write back to the claims system: a claim parks at the gate as a stored
 snapshot, a named person approves or rejects the exact snapshot they reviewed, and only an
 approval can be written out, through one module that re-checks the claim before writing.
+
+The person decides in a small review UI (`make ui`): a queue of claims at the gate, and a
+page per claim with the recommendation, the findings, the figures code computed and the
+documents they cite, next to Approve and Reject. The buttons call the same code as the
+command line. There's no login: it listens on 127.0.0.1 only, and a real deployment would put
+single sign-on in front of it.
 
 Every run leaves an OpenTelemetry trace: a span per step and per model call. Here is a claim the
 reviewer's malformed answer stopped, in Jaeger:

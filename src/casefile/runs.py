@@ -199,6 +199,33 @@ def settle_run(run_id: str, *, store: SnapshotStore, claims: ClaimsSystem) -> Cl
     return state
 
 
+# Refusals: the gate doing its job. Callers show them plainly, as messages, not as crashes.
+REFUSALS = (StaleDecision, NotAwaitingHuman, NotApproved, ClaimsConflict)
+
+
+def decide_and_settle(
+    run_id: str,
+    *,
+    store: SnapshotStore,
+    claims: ClaimsSystem,
+    seen_seq: int,
+    approver: str,
+    approved: bool,
+    note: str | None = None,
+) -> ClaimState:
+    """A person's decision and, for an approval, the write to the claims system.
+
+    What the command line's ``decide`` and the review UI's buttons both do, so neither has
+    gate logic of its own. A rejection writes nothing outside.
+    """
+    state = decide_run(
+        run_id, store=store, seen_seq=seen_seq, approver=approver, approved=approved, note=note
+    )
+    if approved:
+        state = settle_run(run_id, store=store, claims=claims)
+    return state
+
+
 def review_text(state: ClaimState, seq: int) -> str:
     """What the person at the gate is deciding on, in one screen."""
     lines = [f"{state.claim_id}: {_describe(state)}, snapshot {seq}"]
@@ -237,7 +264,7 @@ def _records_for(claim_id: str) -> RecordsSource:
     return InMemoryRecords([case.policy], case.prior_claims)
 
 
-def _open_store():
+def open_store():
     from casefile.env import load_env
     from casefile.store import DATABASE_URL_ENV, PostgresStore
 
@@ -248,7 +275,7 @@ def _open_store():
     return store
 
 
-def _open_claims():
+def open_claims_system():
     import os
 
     from casefile.claims import PostgresClaimsSystem
@@ -286,11 +313,11 @@ def main() -> None:
     settle = sub.add_parser("settle", help="finish writing an approved claim after a crash")
     settle.add_argument("run_id")
     args = parser.parse_args()
-    store = _open_store()
+    store = open_store()
     configure_tracing()
     try:
         _run_command(args, store)
-    except (StaleDecision, NotAwaitingHuman, NotApproved, ClaimsConflict) as refused:
+    except REFUSALS as refused:
         # Expected refusals: the gate doing its job. Said plainly, not as a crash.
         raise SystemExit(f"refused: {refused}") from None
 
@@ -334,19 +361,18 @@ def _run_command(args: argparse.Namespace, store: SnapshotStore) -> None:
         last = latest(store, args.run_id)
         print(review_text(last.state, last.seq))
     elif args.command == "decide":
-        state = decide_run(
+        state = decide_and_settle(
             args.run_id,
             store=store,
+            claims=open_claims_system(),
             seen_seq=args.seen,
             approver=args.approver,
             approved=args.approve,
             note=args.note,
         )
-        if args.approve:
-            state = settle_run(args.run_id, store=store, claims=_open_claims())
         print(review_text(state, latest(store, args.run_id).seq))
     elif args.command == "settle":
-        state = settle_run(args.run_id, store=store, claims=_open_claims())
+        state = settle_run(args.run_id, store=store, claims=open_claims_system())
         print(review_text(state, latest(store, args.run_id).seq))
 
 

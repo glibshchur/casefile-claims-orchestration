@@ -85,3 +85,19 @@ pre.cmd { background: #111114; color: #e8e8ee; padding: 12px 14px; border-radius
 ul.plain { list-style: none; padding: 0; }
 
 @media (max-width: 960px) { .cols { grid-template-columns: 1fr; } .col-side { position: static; max-height: none; } }
+
+.banner { padding: 12px 16px; border-radius: 10px; margin: 0 0 18px; font-weight: 500; }
+.banner.ok { background: var(--ok-soft); color: var(--ok); }
+.banner.no { background: var(--no-soft); color: var(--no); }
+.decide { border-color: #c9d8ff; }
+.decide-form label { display: block; margin-bottom: 12px; font-weight: 500; }
+.decide-form input, .decide-form textarea { display: block; width: 100%; margin-top: 5px; padding: 9px 11px;
+  border: 1px solid var(--border); border-radius: 9px; font: 15px var(--sans); background: #fff; }
+.decide-form input:focus, .decide-form textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
+.buttons { display: flex; gap: 10px; justify-content: flex-end; margin: 4px 0 10px; }
+.btn { padding: 9px 16px; border-radius: 9px; border: 1px solid var(--border); background: #fff;
+  font: 600 14px var(--sans); color: var(--text); cursor: pointer; }
+.btn:hover { background: #f4f4f7; }
+.btn.primary { background: var(--text); border-color: var(--text); color: #fff; }
+.btn.primary:hover { background: #2b2b31; }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }

@@ -1,8 +1,9 @@
-"""The review UI (step 10): read-only pages over the snapshot store.
+"""The review UI: the pages (step 10) and the decision buttons (step 11).
 
 The runs here are real graph runs on the scripted model and the in-memory store, the same
 ones the gate and replay tests use. The pages must show what the stored claim says, never
-change it, and never let claimant text act as HTML.
+change it by being looked at, and never let claimant text act as HTML. The buttons must do
+exactly what the command line does, and refuse everything the command line refuses.
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ from fastapi.testclient import TestClient
 from test_graph import extraction, investigation
 from test_runs import arrived, script_with_send_back, start
 
+from casefile.claims import ClaimsConflict, MemoryClaimsSystem
 from casefile.contracts import ReviewIssueCode, ReviewTarget, RunStatus
 from casefile.runs import decide_run
 from casefile.store import MemoryStore, latest
@@ -128,7 +130,7 @@ def test_the_claim_page_shows_the_stored_claim(runs):
     # the figures exactly as code gave them to the investigator
     assert "Maximum payable: 184000 cents ($1,840.00)." in html
     assert "Sent back to the investigator" in html and "Approved" in html  # both reviews
-    assert f"--seen {snap.seq}" in html  # the command to decide on exactly this snapshot
+    assert f'name="seen" value="{snap.seq}"' in html  # the form decides on exactly this snapshot
 
 
 def test_every_evidence_link_on_a_claim_page_lands_on_something_on_the_page(runs):
@@ -150,7 +152,7 @@ def test_a_decided_claim_shows_the_decision_and_note(runs):
     store, ids = runs
     html = client(store).get(f"/claims/{ids['decided']}").text
     assert "Rejected" in html and "Estimate predates the loss." in html
-    assert "casefile.runs decide" not in html  # nothing left to decide
+    assert "/decision" not in html  # no form: nothing left to decide
 
 
 def test_an_unknown_run_is_a_404():
@@ -203,3 +205,147 @@ def test_the_queue_view_matches_the_page(runs):
     queue = build_queue(store, ids.values())
     assert [r.run_id for r in queue.waiting] == [ids["waiting"]]
     assert queue.total == 3
+
+
+# --- deciding (step 11) -------------------------------------------------------------------
+
+
+@pytest.fixture
+def gate(tmp_path):
+    """One claim at the gate, an app with a claims system, and the snapshot a person read."""
+    store = MemoryStore()
+    _, run_id, _ = start(tmp_path, script_with_send_back(), store=store)
+    claims = MemoryClaimsSystem()
+    app = TestClient(create_app(store, claims=claims), follow_redirects=False)
+    return store, claims, app, run_id, latest(store, run_id).seq
+
+
+def decision(app, run_id, seen, choice="approve", approver="adj-mlopez", note="", **headers):
+    form = {"seen": str(seen), "approver": approver, "note": note, "decision": choice}
+    return app.post(f"/claims/{run_id}/decision", data=form, headers=headers)
+
+
+def test_approve_records_the_decision_and_writes_the_recommendation_once(gate):
+    store, claims, app, run_id, seen = gate
+    reply = decision(app, run_id, seen, "approve", note="Checked the estimate.")
+    assert reply.status_code == 303
+    assert reply.headers["location"] == f"/claims/{run_id}?done=approved"
+
+    state = latest(store, run_id).state
+    rec = state.investigation.recommendation
+    assert state.status is RunStatus.COMPLETED and state.human_decision.approved
+    assert state.human_decision.approver == "adj-mlopez"
+    assert [(w.action, w.payout_cents) for w in claims.writes()] == [(rec.action, rec.payout_cents)]
+
+    page = app.get(reply.headers["location"]).text
+    assert "Approved and written to the claims system." in page
+    assert state.settlement.reference in page
+
+
+def test_reject_records_the_decision_and_writes_nothing(gate):
+    store, claims, app, run_id, seen = gate
+    reply = decision(app, run_id, seen, "reject", note="Estimate predates the loss.")
+    assert reply.status_code == 303
+    state = latest(store, run_id).state
+    assert state.status is RunStatus.COMPLETED and not state.human_decision.approved
+    assert state.human_decision.note == "Estimate predates the loss."
+    assert state.settlement is None and claims.writes() == []
+    assert "Nothing was written to the claims system." in app.get(reply.headers["location"]).text
+
+
+def test_a_form_for_an_older_snapshot_is_refused_and_changes_nothing(gate):
+    store, claims, app, run_id, seen = gate
+    reply = decision(app, run_id, seen - 1, "approve")
+    assert reply.status_code == 409
+    assert "Refused:" in reply.text and "Nothing was changed." in reply.text
+    assert len(store.snapshots(run_id)) == seen + 1  # snapshots 0..seen, nothing added
+    assert latest(store, run_id).state.status is RunStatus.AWAITING_HUMAN
+    assert claims.writes() == []
+
+
+def test_pressing_twice_or_from_two_tabs_decides_once(gate):
+    store, claims, app, run_id, seen = gate
+    assert decision(app, run_id, seen, "approve").status_code == 303
+    second = decision(app, run_id, seen, "approve", approver="adj-other")
+    assert second.status_code == 409 and "Refused:" in second.text
+    assert len(claims.writes()) == 1
+    assert latest(store, run_id).state.human_decision.approver == "adj-mlopez"
+
+
+def test_a_button_pressed_from_another_site_is_refused(gate):
+    store, claims, app, run_id, seen = gate
+    hostile = decision(app, run_id, seen, "approve", origin="https://evil.example")
+    assert hostile.status_code == 403
+    assert latest(store, run_id).state.status is RunStatus.AWAITING_HUMAN
+    assert claims.writes() == []
+    same_site = decision(app, run_id, seen, "approve", origin="http://testserver")
+    assert same_site.status_code == 303
+
+
+def test_a_bad_approver_id_is_explained_and_the_note_is_kept(gate):
+    store, claims, app, run_id, seen = gate
+    reply = decision(app, run_id, seen, "approve", approver="Maria Lopez", note="Looks fine.")
+    assert reply.status_code == 422
+    assert "lowercase letters, digits and dashes" in reply.text
+    assert "Looks fine." in reply.text  # what they typed isn't lost
+    assert latest(store, run_id).state.status is RunStatus.AWAITING_HUMAN
+    assert claims.writes() == []
+
+
+def test_a_stopped_claim_cannot_be_approved_from_the_page(runs):
+    store, ids = runs
+    claims = MemoryClaimsSystem()
+    app = TestClient(create_app(store, claims=claims), follow_redirects=False)
+    seen = latest(store, ids["stopped"]).seq
+    reply = decision(app, ids["stopped"], seen, "approve")
+    assert reply.status_code == 409 and "Refused:" in reply.text
+    assert claims.writes() == []
+    assert latest(store, ids["stopped"]).state.status is RunStatus.HALTED
+
+
+def test_without_a_claims_system_the_page_can_reject_but_not_approve(tmp_path):
+    store = MemoryStore()
+    _, run_id, _ = start(tmp_path, script_with_send_back(), store=store)
+    seen = latest(store, run_id).seq
+    app = TestClient(create_app(store), follow_redirects=False)
+    assert "disabled>Approve" in app.get(f"/claims/{run_id}").text
+    assert decision(app, run_id, seen, "approve").status_code == 409
+    assert latest(store, run_id).state.status is RunStatus.AWAITING_HUMAN
+    assert decision(app, run_id, seen, "reject").status_code == 303
+
+
+class RefusingClaimsSystem(MemoryClaimsSystem):
+    """A claims system that won't take the write, to see what the page says after."""
+
+    def write(self, state, run_id):
+        raise ClaimsConflict(f"{state.claim_id} is locked in the claims system")
+
+
+def test_when_the_write_is_refused_the_page_says_what_did_happen(tmp_path):
+    store = MemoryStore()
+    _, run_id, _ = start(tmp_path, script_with_send_back(), store=store)
+    seen = latest(store, run_id).seq
+    app = TestClient(create_app(store, claims=RefusingClaimsSystem()), follow_redirects=False)
+    reply = decision(app, run_id, seen, "approve")
+    assert reply.status_code == 409
+    assert "is locked in the claims system" in reply.text
+    assert "Nothing was changed." not in reply.text  # the approval itself was recorded
+    assert "the write to the claims system didn't finish" in reply.text
+
+
+def test_an_interrupted_write_can_be_finished_from_the_page_once(gate):
+    store, claims, app, run_id, seen = gate
+    decide_run(run_id, store=store, seen_seq=seen, approver="adj-mlopez", approved=True)
+    page = app.get(f"/claims/{run_id}").text
+    assert "Write it to the claims system" in page
+    for _ in range(2):  # pressing it again is safe
+        assert app.post(f"/claims/{run_id}/settle").status_code == 303
+    assert len(claims.writes()) == 1
+    assert latest(store, run_id).state.settlement is not None
+
+
+def test_the_approver_id_is_remembered_for_the_next_claim(gate, tmp_path):
+    store, claims, app, run_id, seen = gate
+    _, other, _ = start(tmp_path, script_with_send_back(), store=store)
+    decision(app, run_id, seen, "reject", approver="adj-mlopez")
+    assert 'value="adj-mlopez"' in app.get(f"/claims/{other}").text

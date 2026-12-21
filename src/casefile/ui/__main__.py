@@ -17,14 +17,16 @@ def main() -> None:
 
     import uvicorn
 
-    from casefile.runs import _open_store
+    from casefile.runs import open_claims_system, open_store
+    from casefile.tracing import configure as configure_tracing
     from casefile.ui import create_app
 
     run_ids = scope = None
     if args.results:
         run_ids = list(json.loads(args.results.read_text())["runs"].values())
         scope = args.results.name
-    app = create_app(_open_store(), run_ids=run_ids, scope=scope)
+    configure_tracing()  # decisions and writes get spans, as on the command line
+    app = create_app(open_store(), claims=open_claims_system(), run_ids=run_ids, scope=scope)
     print(f"Casefile review UI: http://{args.host}:{args.port}")
     uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
 

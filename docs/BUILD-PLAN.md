@@ -19,7 +19,7 @@ the termination conditions are written and tested before any agent makes a model
 | 8 | Tracing | OpenTelemetry span per node; node path exported per run | The ship gate wants the exact path of every run, read from the trace, not from logs. | done |
 | 9 | Ship gate | 30 claims run and recorded, one replay, cost chart, single-prompt baseline, README and TRADEOFF | The numbers and the recommendation are what a reviewer actually reads. | done |
 | 10 | Review UI: read | A small web app: the queue of claims waiting at the gate, and one claim's page (recommendation, findings, the documents they cite, cost and path) | A person can't approve what they can't read. Read-only first, so showing a claim is tested before anything can change one. | done |
-| 11 | Review UI: decide | Approve or reject with a note, through the same `decide_run` and `settle_run` the CLI uses; refusals shown as messages | The UI gets no gate logic of its own: the checks that already hold on the command line hold here, including the stale-snapshot check. | planned |
+| 11 | Review UI: decide | Approve or reject with a note, through the same `decide_run` and `settle_run` the CLI uses; refusals shown as messages | The UI gets no gate logic of its own: the checks that already hold on the command line hold here, including the stale-snapshot check. | done |
 | 12 | Review UI: history | A run's snapshots step by step, a replay button (no model calls), a link to its trace in Jaeger | The audit trail in a browser, using what steps 6 and 8 already store. | planned |
 | 13 | How-to video | A walkthrough recorded from the real UI being used, and the explainer's gate scene redrawn to match it | Every screen in the videos is a screen that exists. | planned |
 
@@ -561,3 +561,30 @@ is on screen as the model got it. Tests:
 - Looking at the pages never adds a snapshot.
 - A document with a script tag in it renders as text. Switching autoescaping off fails that
   test.
+
+**The buttons are the command line's `decide` (step 11).** `runs.py` gained
+`decide_and_settle`, used by both the CLI and the UI, and one list of the gate's refusals. The
+UI holds no gate logic and never imports the claims system: the old test that only `runs.py`
+may touch it still passes with the UI in the tree. What the page adds is plumbing, each part
+with a test:
+- The snapshot number the person read travels in a hidden field. A form from an older
+  snapshot is refused, with "you reviewed 8" in the message. Making the UI trust the latest
+  snapshot instead fails that test.
+- A second press, from Back or another tab, is refused, and the claims system is written once.
+- A request with another site's `Origin` is refused (403). There's no login, so otherwise any
+  web page could make the reviewer's browser press Approve. Switching the check off fails its
+  test.
+- After a decision the page redirects, so reloading can't send it twice.
+- A refusal says "nothing was changed" only when no snapshot was added. If the approval is
+  recorded and the claims system then refuses the write, the page says so, and offers a
+  button to finish the write (as `runs settle` does).
+- The approver id is kept in a cookie to pre-fill the next form. It's a convenience, not a
+  login, and the README says so.
+
+Tried in a browser, on an in-memory replay of the final eval's 30 runs:
+- clm-1025 rejected with a note.
+- clm-1014 approved and written once.
+- Back and Approve again was refused: "at snapshot 10; you reviewed 8".
+
+Deciding on the real database would append decision spans to the final eval's committed
+trace files, so step 13 records the video on a replay too.

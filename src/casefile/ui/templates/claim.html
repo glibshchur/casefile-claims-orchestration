@@ -12,6 +12,9 @@
   </p>
 </div>
 
+{% if done %}<p class="banner ok" role="status">{{ done }}</p>{% endif %}
+{% if error %}<p class="banner no" role="alert">{{ error }}</p>{% endif %}
+
 <div class="cols">
 <div class="col-main">
 
@@ -37,6 +40,46 @@
     {% else %}
       <p class="muted">No findings.</p>
     {% endfor %}
+  </section>
+
+  <section class="card decide" id="decide">
+    <h2>Decision</h2>
+    {% if s.human_decision %}
+      {% set d = s.human_decision %}
+      <p><span class="verdict {{ 'ok' if d.approved else 'no' }}">{{ "Approved" if d.approved else "Rejected" }}</span>
+         by <span class="mono">{{ d.approver }}</span> at {{ d.decided_at.strftime("%Y-%m-%d %H:%M") }} UTC</p>
+      {% if d.note %}<p class="note">{{ d.note }}</p>{% endif %}
+      {% if s.settlement %}
+        <p>Written to the claims system: <span class="mono">{{ s.settlement.reference }}</span></p>
+      {% elif d.approved %}
+        <p>Approved, but the write to the claims system didn't finish.</p>
+        <form method="post" action="/claims/{{ c.run.run_id }}/settle">
+          <button class="btn primary">Write it to the claims system</button>
+        </form>
+      {% else %}
+        <p class="muted">Nothing was written to the claims system.</p>
+      {% endif %}
+    {% elif s.status.value == "awaiting_human" %}
+      {% set rec = s.investigation.recommendation %}
+      <form method="post" action="/claims/{{ c.run.run_id }}/decision" class="decide-form">
+        <input type="hidden" name="seen" value="{{ c.seq }}">
+        <label>Your approver id
+          <input name="approver" value="{{ approver }}" required maxlength="64"
+                 pattern="[a-z0-9][a-z0-9\-]*" placeholder="adj-mlopez" autocomplete="off">
+        </label>
+        <label>Note for the file <span class="muted">(optional)</span>
+          <textarea name="note" maxlength="600" rows="3" placeholder="What you saw, and why you decided this way">{{ note }}</textarea>
+        </label>
+        <div class="buttons">
+          <button name="decision" value="reject" class="btn">Reject</button>
+          <button name="decision" value="approve" class="btn primary"{{ " disabled" if not can_approve }}>Approve: {{ rec.action|action }}{% if rec.payout_cents is not none %} {{ rec.payout_cents|money }}{% endif %}</button>
+        </div>
+        <p class="muted small">Approving writes this recommendation to the claims system. Rejecting writes nothing.
+          You're deciding on snapshot {{ c.seq }}: if the claim changes before you press a button, the decision is refused.</p>
+      </form>
+    {% else %}
+      <p class="muted">Nothing to decide: this run stopped before a recommendation.</p>
+    {% endif %}
   </section>
   {% else %}
   <section class="card">
@@ -89,22 +132,6 @@
     <p class="path">{% for node in c.path %}<span class="node node-{{ node }}">{{ node }}</span>{% endfor %}</p>
   </section>
 
-  <section class="card decide">
-    <h2>Decision</h2>
-    {% if s.human_decision %}
-      {% set d = s.human_decision %}
-      <p><span class="verdict {{ 'ok' if d.approved else 'no' }}">{{ "Approved" if d.approved else "Rejected" }}</span>
-         by <span class="mono">{{ d.approver }}</span> at {{ d.decided_at.strftime("%Y-%m-%d %H:%M") }} UTC</p>
-      {% if d.note %}<p class="note">{{ d.note }}</p>{% endif %}
-      {% if s.settlement %}<p>Written to the claims system: <span class="mono">{{ s.settlement.reference }}</span></p>
-      {% elif d.approved %}<p class="muted">Approved but not written yet.</p>{% endif %}
-    {% elif s.status.value == "awaiting_human" %}
-      <p>Deciding from this page arrives in the next step. For now, from the command line:</p>
-      <pre class="cmd">uv run python -m casefile.runs decide {{ c.run.run_id }} --seen {{ c.seq }} --approver &lt;your id&gt; --approve</pre>
-    {% else %}
-      <p class="muted">Nothing to decide.</p>
-    {% endif %}
-  </section>
 </div>
 
 <aside class="col-side">
