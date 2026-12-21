@@ -24,7 +24,8 @@ from casefile.contracts import (
     RunStatus,
 )
 from casefile.model import ModelReply, ModelRequest, ScriptedClient
-from casefile.runs import replay_run, resume_run, start_run
+from casefile.model.cassette import ReplayMismatch
+from casefile.runs import replay_run, restore_run, resume_run, start_run
 from casefile.store import MemoryStore, Snapshot, latest
 
 APPROVE_JSON = '{"issues": [], "decision": "approve", "send_back_to": null}'
@@ -111,6 +112,40 @@ def test_a_replay_catches_an_edited_recording(tmp_path):
     result = replay_run(run_id, records=RECORDS, store=store)
     assert not result.matches
     assert result.final != result.stored
+
+
+def test_a_run_is_restored_into_an_empty_store_exactly_from_its_recording(tmp_path):
+    # A fresh clone has the recordings but no database: restore must rebuild the same run.
+    store, run_id, final = start(tmp_path, script_with_send_back())
+    fresh = MemoryStore()
+    restored = restore_run(
+        run_id,
+        arrived(),
+        recording=tmp_path / f"{run_id}.jsonl",
+        records=RECORDS,
+        store=fresh,
+    )
+    assert restored == final
+    assert fresh.snapshots(run_id) == store.snapshots(run_id)  # states and recording offsets
+    for snap in fresh.snapshots(run_id):  # and it replays from anywhere, like the original
+        assert replay_run(run_id, records=RECORDS, store=fresh, from_seq=snap.seq).matches
+
+
+def test_a_restore_is_refused_when_the_claim_no_longer_matches_its_recording(tmp_path):
+    # e.g. a case file edited after the run: the recorded answers were to other questions
+    _, run_id, _ = start(tmp_path, script_with_send_back())
+    first, *rest = CASE.packet.documents
+    edited = CASE.packet.model_copy(
+        update={"documents": (first.model_copy(update={"text": first.text + " Edited."}), *rest)}
+    )
+    with pytest.raises(ReplayMismatch):
+        restore_run(
+            run_id,
+            ClaimState(claim_id=CASE.case_id, packet=edited),
+            recording=tmp_path / f"{run_id}.jsonl",
+            records=RECORDS,
+            store=MemoryStore(),
+        )
 
 
 def test_replay_from_a_snapshot_that_does_not_exist_is_refused(tmp_path):

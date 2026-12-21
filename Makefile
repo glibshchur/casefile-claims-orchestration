@@ -1,7 +1,7 @@
 SYSTEM ?= null
 LOCAL_DB = postgresql://casefile:casefile@localhost:5433/casefile
 
-.PHONY: help install test test-db live lint fmt schemas eval db db-down runs jaeger traces chart ui
+.PHONY: help install test test-db live lint fmt schemas eval db db-down runs restore jaeger traces chart ui
 
 help:
 	@echo "make install   create the venv and install everything (uv sync)"
@@ -9,6 +9,7 @@ help:
 	@echo "make db        start Postgres in Docker (port 5433); make db-down stops it"
 	@echo "make test-db   the full suite, store tests included, against that Postgres"
 	@echo "make runs      list stored runs; replay with: uv run python -m casefile.runs replay <run>"
+	@echo "make restore   rebuild an eval's runs from the committed recordings: make restore RESULTS=..."
 	@echo "make ui        the review UI at http://127.0.0.1:8000 (RESULTS=... for one eval's runs)"
 	@echo "make chart     redraw docs/images/cost-per-claim.png from the final results"
 	@echo "make jaeger    start the Jaeger trace viewer (http://localhost:16686)"
@@ -59,6 +60,9 @@ traces:
 
 runs:
 	uv run python -m casefile.runs list
+
+restore:
+	uv run python -m casefile.runs restore $(RESULTS)
 
 ui:
 	uv run python -m casefile.ui $(if $(RESULTS),--results $(RESULTS))

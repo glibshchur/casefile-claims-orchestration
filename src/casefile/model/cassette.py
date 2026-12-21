@@ -121,6 +121,9 @@ class ReplayClient:
         self._replies: dict[str, deque[dict[str, Any]]] = defaultdict(deque)
         if skip > len(lines) - 1:
             raise ReplayMismatch(f"{path} has {len(lines) - 1} lines, cannot skip {skip}")
+        # Lines served so far, counted like RecordingClient.lines: a restore stores it in each
+        # snapshot, so a rebuilt run has the same offsets as the run that was recorded.
+        self.lines = skip
         for line in lines[1 + skip :]:
             if line["kind"] == "count":
                 self._counts[line["key"]].append(line["tokens"])
@@ -148,6 +151,7 @@ class ReplayClient:
         queue = self._counts[request.key(self.model)]
         if not queue:
             raise ReplayMismatch(f"no recorded token count for a {request.node!r} request")
+        self.lines += 1
         return queue.popleft()
 
     def generate(self, request: ModelRequest, max_output_tokens: int) -> ModelReply:
@@ -160,6 +164,7 @@ class ReplayClient:
                 f"{request.node!r} was recorded with an output cap of "
                 f"{line['max_output_tokens']}, replayed with {max_output_tokens}"
             )
+        self.lines += 1
         return ModelReply(
             text=line["text"],
             input_tokens=line["input_tokens"],

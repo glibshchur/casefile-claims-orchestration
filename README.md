@@ -47,6 +47,7 @@ make eval SYSTEM=gemini-reviewer-reasons-medium   # the final setup, about 15 ce
 make eval SYSTEM=single-prompt                    # the baseline, about 7 cents
 make eval SYSTEM=gemini-reviewer-reasons-medium MAX_USD=0.003   # watch the ceiling hold
 make runs                  # stored runs and how each ended
+make restore RESULTS=results/2026-12-21-gemini-reviewer-reasons-medium-2.json  # a fresh clone: rebuild the runs from the recordings, no key
 uv run python -m casefile.runs show <run_id>             # one run, step by step
 uv run python -m casefile.runs replay <run_id> --from 4  # re-run from a snapshot, no model
 uv run python -m casefile.runs review <run_id>           # what a person decides on at the gate

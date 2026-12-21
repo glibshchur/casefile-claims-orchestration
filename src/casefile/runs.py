@@ -7,12 +7,16 @@
     uv run python -m casefile.runs review <run_id>
     uv run python -m casefile.runs decide <run_id> --seen <seq> --approver <id> --approve|--reject
     uv run python -m casefile.runs settle <run_id>
+    uv run python -m casefile.runs restore <results.json>
 
 **Start** records every model answer to ``results/recordings/<run_id>.jsonl`` and saves a
 snapshot after each step. **Resume** picks a stopped run up from its last snapshot, for when
 a process dies mid-claim. **Replay** re-runs a claim from any snapshot with the recorded
 answers instead of the model, writes nothing, and checks it ends exactly where the original
 did. That's the proof that a stored run is a complete record of what happened.
+**Restore** rebuilds an eval's runs in an empty database from their committed recordings,
+under their original ids, with no model and no key: what a fresh clone needs before the
+review UI has anything to show.
 
 **The human gate** (step 7). A run that reaches the gate stops with its recommendation
 parked: no process waits on it, because a person may take hours. **Review** prints what the
@@ -39,6 +43,7 @@ from casefile.claims import ClaimsConflict, ClaimsSystem, NotApproved
 from casefile.contracts import ClaimState, HumanDecision, RunStatus
 from casefile.graph import run_claim
 from casefile.model import ModelClient, RecordingClient, ReplayClient
+from casefile.model.cassette import ReplayMismatch
 from casefile.store import Run, Snapshot, SnapshotStore, latest, new_run_id
 from casefile.tracing import configure as configure_tracing
 from casefile.tracing import record_outcome, run_span
@@ -49,7 +54,7 @@ RECORDINGS_DIR = Path(__file__).resolve().parents[2] / "results" / "recordings"
 def _drive(
     run_id: str,
     state: ClaimState,
-    client: RecordingClient,
+    client: RecordingClient | ReplayClient,
     records: RecordsSource,
     store: SnapshotStore,
     next_seq: int,
@@ -142,6 +147,58 @@ def replay_run(
         final = run_claim(start.state, make_workers(client, records))
         record_outcome(span, final)
     return Replay(run_id, from_seq, final, machine[-1].state, client.unused)
+
+
+def restore_run(
+    run_id: str,
+    state: ClaimState,
+    *,
+    recording: Path,
+    records: RecordsSource,
+    store: SnapshotStore,
+) -> ClaimState:
+    """Rebuild a recorded run in a store that doesn't have it, from the recording alone.
+
+    Same run id, same snapshots, same recording offsets, so the rebuilt run can be replayed
+    from any snapshot like the original. It ends where the machine stopped: a person's
+    decision isn't in the recording, so a restored claim waits at the gate again. Traced as a
+    replay, so the committed trace files are left alone.
+    """
+    client = ReplayClient(recording)
+    store.start_run(Run(run_id, state.claim_id, client.model, str(recording)))
+    with run_span("claim.restore", run_id, state.claim_id, replay=True) as span:
+        store.save(Snapshot(run_id, 0, state, 0))
+        final = _drive(run_id, state, client, records, store, next_seq=1)
+        record_outcome(span, final)
+    if client.unused:
+        raise ReplayMismatch(f"{run_id}: {client.unused} recorded answers were never asked for")
+    return final
+
+
+def restore_results(results: Path, store: SnapshotStore) -> list[tuple[str, ClaimState | None]]:
+    """Restore every run an eval results file names. Runs already in the store are skipped."""
+    from casefile.contracts import BudgetLimits
+    from casefile.eval.cases import DEFAULT_DIR, load_case
+
+    data = json.loads(results.read_text())
+    limits = BudgetLimits(max_usd=data["max_usd"]) if data.get("max_usd") else BudgetLimits()
+    have = {r.run_id for r in store.runs()}
+    done: list[tuple[str, ClaimState | None]] = []
+    for claim_id, run_id in data["runs"].items():
+        if run_id in have:
+            done.append((run_id, None))
+            continue
+        case = load_case(DEFAULT_DIR / f"{claim_id}.yaml")
+        arrived = ClaimState(claim_id=case.case_id, packet=case.packet, limits=limits)
+        final = restore_run(
+            run_id,
+            arrived,
+            recording=RECORDINGS_DIR / f"{run_id}.jsonl",
+            records=records_for(claim_id),
+            store=store,
+        )
+        done.append((run_id, final))
+    return done
 
 
 # --- the human gate -------------------------------------------------------------------------
@@ -312,6 +369,8 @@ def main() -> None:
     decide.add_argument("--note")
     settle = sub.add_parser("settle", help="finish writing an approved claim after a crash")
     settle.add_argument("run_id")
+    restore = sub.add_parser("restore", help="rebuild an eval's runs from their recordings")
+    restore.add_argument("results", type=Path, help="an eval results file, e.g. results/....json")
     args = parser.parse_args()
     store = open_store()
     configure_tracing()
@@ -326,6 +385,9 @@ def _run_command(args: argparse.Namespace, store: SnapshotStore) -> None:
     if args.command == "list":
         for run in store.runs():
             print(f"{run.run_id}  {_describe(latest(store, run.run_id).state)}")
+    elif args.command == "restore":
+        for run_id, final in restore_results(args.results, store):
+            print(f"{run_id}  " + (_describe(final) if final else "already stored, skipped"))
     elif args.command == "show":
         for snap in store.snapshots(args.run_id):
             node = snap.state.path[-1].value if snap.state.path else "(arrived)"
