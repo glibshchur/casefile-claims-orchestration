@@ -148,6 +148,17 @@ def test_cannot_review_before_investigating():
         new_state().evolve(extraction=extraction(), reviews=(APPROVE,))
 
 
+def test_a_send_back_to_the_extractor_may_discard_the_investigation():
+    to_extractor = SEND_BACK.model_copy(update={"send_back_to": ReviewTarget.EXTRACTOR})
+    reviewed = investigated_state().evolve(reviews=(to_extractor,))
+    redo = reviewed.evolve(investigation=None, policy=None, prior_claims=None)
+    assert redo.investigation is None and redo.reviews == (to_extractor,)
+    # ...but only for the extractor: a send-back to the investigator keeps the order rule.
+    to_investigator = SEND_BACK.model_copy(update={"send_back_to": ReviewTarget.INVESTIGATOR})
+    with pytest.raises(ValidationError, match="review before investigation"):
+        investigated_state().evolve(reviews=(to_investigator,), investigation=None)
+
+
 # --- state: citations ------------------------------------------------------------------
 
 

@@ -23,6 +23,7 @@ from casefile.contracts.handoffs import (
     HumanDecision,
     Investigation,
     ReviewDecision,
+    ReviewTarget,
     ReviewVerdict,
 )
 from casefile.contracts.packet import ClaimPacket
@@ -154,10 +155,21 @@ class ClaimState(Contract):
     def _check_order(self) -> None:
         if self.investigation is not None and self.extraction is None:
             raise ValueError("investigation before extraction")
-        if self.reviews and self.investigation is None:
+        if self.reviews and self.investigation is None and not self._redoing_extraction():
             raise ValueError("review before investigation")
         if self.human_decision is not None and self.investigation is None:
             raise ValueError("human decision with nothing to decide on")
+
+    def _redoing_extraction(self) -> bool:
+        # A send-back to the extractor discards everything built on the old extraction:
+        # records fetched for its policy number and the investigation that used its figures.
+        # Until the investigator runs again, the claim has reviews but no investigation.
+        last = self.last_review
+        return (
+            last is not None
+            and last.decision is ReviewDecision.SEND_BACK
+            and last.send_back_to is ReviewTarget.EXTRACTOR
+        )
 
     def _check_citations(self) -> None:
         if self.extraction is not None:

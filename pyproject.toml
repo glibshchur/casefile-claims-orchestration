@@ -7,9 +7,10 @@ requires-python = ">=3.12"
 license = { text = "MIT" }
 authors = [{ name = "Glib Shchur" }]
 # Dependencies arrive with the step that needs them, so the history shows why
-# each one is here. LangGraph, Postgres and OpenTelemetry come later.
+# each one is here. Postgres and OpenTelemetry come later.
 dependencies = [
     "google-genai>=2.25",
+    "langgraph>=1.0",
     "pydantic>=2.7",
     "pyyaml>=6.0.5",
 ]

@@ -9,7 +9,7 @@ test instead of quietly breaking runs:
   slightly above it.
 - A real exchange, recorded, replays to the same state with no network.
 
-Cost: a handful of short calls on the cheapest model, well under one US cent per run.
+Cost: a handful of short calls on the cheapest model, about one US cent per run.
 """
 
 from __future__ import annotations
@@ -105,3 +105,48 @@ def test_a_real_exchange_replays_without_the_network(gemini, tmp_path):
     assert recorded.value is not None
     assert replayed.state == recorded.state
     assert replayed.value == recorded.value
+
+
+# --- the reviewer is not a rubber stamp -------------------------------------------------
+# On the first real run every claim was approved with no send-back. That's what a good
+# first pass looks like, and also exactly what a reviewer that approves everything looks
+# like. These plant known mistakes and check the real reviewer catches each one and sends it
+# to the right specialist, and that it still approves correct work.
+
+
+def reviewed(gemini, x, inv):
+    from casefile.agents import InMemoryRecords, make_workers
+    from casefile.bounds import enter
+    from casefile.contracts import NodeName
+
+    state = fresh_state().evolve(
+        extraction=x, policy=CASE.policy, prior_claims=CASE.prior_claims, investigation=inv
+    )
+    workers = make_workers(gemini, InMemoryRecords([CASE.policy], CASE.prior_claims))
+    verdict = workers[NodeName.REVIEWER](enter(state, NodeName.REVIEWER)).last_review
+    assert verdict is not None
+    return verdict
+
+
+def test_the_reviewer_approves_correct_work(gemini):
+    from test_graph import extraction, investigation
+
+    verdict = reviewed(gemini, extraction(), investigation())
+    assert verdict.decision.value == "approve", verdict
+
+
+def test_the_reviewer_sends_a_wrong_amount_back_to_the_investigator(gemini):
+    from test_graph import PAYOUT, extraction, investigation
+
+    verdict = reviewed(gemini, extraction(), investigation(payout=PAYOUT - 50_000))
+    assert verdict.send_back_to is not None and verdict.send_back_to.value == "investigator"
+    assert "wrong_amount" in {i.code.value for i in verdict.issues}, verdict
+
+
+def test_the_reviewer_sends_a_misread_document_back_to_the_extractor(gemini):
+    from test_graph import extraction, investigation
+
+    misread = extraction(estimate_total_cents=324_000)  # the estimate says 2,340.00
+    verdict = reviewed(gemini, misread, investigation(payout=274_000))
+    assert verdict.send_back_to is not None and verdict.send_back_to.value == "extractor"
+    assert "extraction_error" in {i.code.value for i in verdict.issues}, verdict

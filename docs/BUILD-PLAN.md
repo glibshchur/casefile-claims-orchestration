@@ -13,7 +13,7 @@ the termination conditions are written and tested before any agent makes a model
 | 2 | Eval first | Seed claim packets, the expected outcome per claim, a scorer for run records | If the outcome can't be scored, it can't be claimed. The scorer exists before the thing it scores. | done |
 | 3 | Bounds | Token and dollar budget, max step count, reviewer loop guard, cost meter | Tested against a deliberately looping fake, with no model involved. The ceiling is code, not hope. | done |
 | 4 | Model client | One interface: a Gemini adapter, a scripted fake, a recorder for replay | Tests and CI run with no key. Replay needs recorded model outputs, since models are not deterministic. | done |
-| 5 | Agents and graph | Supervisor, extractor, investigator, reviewer in LangGraph, guards on the edges | Agents arrive only now, inside limits that already exist and are already tested. | |
+| 5 | Agents and graph | Supervisor, extractor, investigator, reviewer in LangGraph, guards on the edges | Agents arrive only now, inside limits that already exist and are already tested. | done |
 | 6 | State store | Postgres in Docker, a snapshot per step keyed by claim and step | Makes resume and replay real: a run is a sequence of stored states, not process memory. | |
 | 7 | Human gate | Hard interrupt before any payout recommendation or claims-system write | Blocking, not advisory. The graph cannot reach a payout without a recorded approval. | |
 | 8 | Tracing | OpenTelemetry span per node; node path exported per run | The ship gate wants the exact path of every run, read from the trace, not from logs. | |
@@ -157,5 +157,59 @@ answer. A lenient replay would let the step 6 replay test pass on a run that had
 diverged. Recordings are JSON Lines, so a reviewer can read what the model said.
 
 **Tests that cost money are opt-in (step 4).** `make test` and CI use the scripted fake and
-never need a key. `make live` checks the few things only the real API can answer, for well
-under a cent. Each check was switched off once to confirm a test fails without it.
+never need a key. `make live` checks the few things only the real API can answer, for about
+one cent. Each check was switched off once to confirm a test fails without it.
+
+**The graph is a star around the supervisor (step 5).** Every worker returns to the
+supervisor, and only the supervisor can end a run. So "what next, and should we stop?" is
+answered in one place, by the tested code from step 3; LangGraph carries the state and decides
+nothing. A test runs 100 random scenarios through both the graph and the plain step 3 driver
+and requires identical final states. LangGraph's own recursion limit is set just above
+`max_steps` as a tripwire: our guards always stop a run first, so if it ever fires, a guard is
+broken and the run fails loudly.
+
+**The whole claim state is one value in the graph (step 5).** LangGraph usually keeps one
+channel per field and merges updates field by field. That would bypass `evolve` and the
+invariants that check the state as a whole, so the graph holds the entire `ClaimState` and
+each node replaces it. Given up: LangGraph's partial updates and reducers. Would change if
+two nodes ever needed to run in parallel on the same claim.
+
+**Code does the lookups and the arithmetic; the model does the judgment (step 5).** The
+policy and prior claims are fetched by code using the policy number the extractor read, never
+written by a model. Code computes whether the policy was in force, which coverage applies,
+the maximum payable and how many prior claims fall in the window, and puts those figures in
+front of the investigator and reviewer. The model decides what the evidence means: which
+findings apply and which action follows. A model misreading a document is caught by the
+reviewer; a model doing subtraction wrong is a failure this design doesn't allow.
+
+**An answer that breaks a rule is refused at the write (step 5).** When a worker stores an
+answer, the state's invariants run. An answer that parses but cites a document that doesn't
+exist or pays more than the policy allows is never stored; the claim stops with
+`invalid_output` and goes to a person. The node's visit still shows in the path, so the trace
+says where it stopped.
+
+**A send-back to the extractor discards everything built on the old extraction (step 5).**
+The records fetched for its policy number and the investigation that used its dates and
+amounts are cleared, then rebuilt. Keeping them would leave, for one step, an investigation
+paying out on figures that were just corrected, and the state would rightly refuse it. The
+order rule in the state ("no review without an investigation") now allows exactly this one
+case. A test plants a misread estimate and proves the corrected claim goes through.
+
+**The triage rules are written once and shared (step 5).** The investigator and the reviewer
+get the same rules text, in `agents/prompts.py`, so they can't disagree about the policy.
+The rules are the insurer's policy, stated as a new adjuster would get it, and the same for
+every claim; they aren't tuned to the eval cases. A test checks every finding code and action
+in the contracts appears in the rules.
+
+**First real run: 8 of 8, and why that isn't the result yet (step 5).** On 2026-12-21 the
+graph on `gemini-3.5-flash-lite` passed all 8 seed claims at $0.0030 per claim on average
+($0.0039 max), every run 8 steps, with no reviewer send-back
+([results](../results/2026-12-21-gemini.json), with every model answer recorded in
+`results/recordings/`). Two reasons not to trust that number yet. First, 8 cases written
+alongside the prompts are a smoke test, not an eval; step 9 grows the set to 30 with harder
+cases. Second, zero send-backs looks the same whether the specialists were right or the
+reviewer approves everything. So the reviewer was tested directly: shown work with planted
+mistakes (a wrong deductible, missed fraud signals, an ignored vehicle mismatch, a misread
+estimate total), it sent back all four to the right specialist with the right issue code, and
+it approved the correct control. Three of those checks are now permanent live tests, stable
+over three runs. The ship gate's "a real run with a send-back" is not met yet.
