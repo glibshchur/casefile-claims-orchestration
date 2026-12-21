@@ -8,6 +8,8 @@
 
 from casefile.contracts.handoffs import (
     Action,
+    DateMeaning,
+    DocumentDate,
     Extraction,
     Finding,
     FindingCode,
@@ -55,6 +57,8 @@ __all__ = [
     "CoverageKind",
     "Document",
     "DocumentKind",
+    "DateMeaning",
+    "DocumentDate",
     "Extraction",
     "Finding",
     "FindingCode",

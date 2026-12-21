@@ -191,7 +191,9 @@ class ClaimState(Contract):
     def _check_citations(self) -> None:
         if self.extraction is not None:
             # The extractor only sees the packet, so it may only cite packet documents.
-            unknown = set(self.extraction.source_doc_ids) - self.packet.doc_ids
+            cited = set(self.extraction.source_doc_ids)
+            cited |= {d.doc_id for d in self.extraction.document_dates}
+            unknown = cited - self.packet.doc_ids
             if unknown:
                 raise ValueError(f"extraction cites unknown documents: {sorted(unknown)}")
         if self.investigation is not None:

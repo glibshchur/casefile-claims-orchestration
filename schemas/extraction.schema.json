@@ -1,5 +1,43 @@
 {
   "$defs": {
+    "DateMeaning": {
+      "enum": [
+        "loss",
+        "report",
+        "estimate",
+        "inspection"
+      ],
+      "title": "DateMeaning",
+      "type": "string"
+    },
+    "DocumentDate": {
+      "additionalProperties": false,
+      "description": "One date as one document states it. The model only reads dates; code compares them.",
+      "properties": {
+        "doc_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[a-z0-9][a-z0-9-]*$",
+          "title": "Doc Id",
+          "type": "string"
+        },
+        "meaning": {
+          "$ref": "#/$defs/DateMeaning"
+        },
+        "date": {
+          "format": "date",
+          "title": "Date",
+          "type": "string"
+        }
+      },
+      "required": [
+        "doc_id",
+        "meaning",
+        "date"
+      ],
+      "title": "DocumentDate",
+      "type": "object"
+    },
     "DocumentKind": {
       "enum": [
         "fnol",
@@ -127,6 +165,13 @@
       "title": "Reported Date",
       "type": "string"
     },
+    "document_dates": {
+      "items": {
+        "$ref": "#/$defs/DocumentDate"
+      },
+      "title": "Document Dates",
+      "type": "array"
+    },
     "loss_type": {
       "$ref": "#/$defs/LossType"
     },
@@ -173,6 +218,7 @@
     "policy_number",
     "incident_date",
     "reported_date",
+    "document_dates",
     "loss_type",
     "vehicle",
     "incident_summary",

@@ -53,6 +53,21 @@ class LineItem(Contract):
     amount_cents: Cents
 
 
+class DateMeaning(StrEnum):
+    LOSS = "loss"  # when the document says the loss happened
+    REPORT = "report"  # when the loss was reported
+    ESTIMATE = "estimate"  # when a repair estimate was written
+    INSPECTION = "inspection"  # when the vehicle was inspected or brought in
+
+
+class DocumentDate(Contract):
+    """One date as one document states it. The model only reads dates; code compares them."""
+
+    doc_id: Identifier
+    meaning: DateMeaning
+    date: date
+
+
 class Extraction(Contract):
     """Facts as the documents state them. Not checked yet; that's the investigator's job."""
 
@@ -60,6 +75,7 @@ class Extraction(Contract):
     policy_number: Identifier
     incident_date: date
     reported_date: date
+    document_dates: tuple[DocumentDate, ...]
     loss_type: LossType
     vehicle: Vehicle
     incident_summary: LongText

@@ -21,6 +21,8 @@ from casefile.contracts import (
     Action,
     BudgetLimits,
     ClaimState,
+    DateMeaning,
+    DocumentDate,
     Extraction,
     FindingCode,
     HaltReason,
@@ -101,6 +103,9 @@ def extraction(**overrides) -> Extraction:
         policy_number="pol-30418",
         incident_date=date(2026, 11, 2),
         reported_date=date(2026, 11, 3),
+        document_dates=(
+            DocumentDate(doc_id="doc-1001-fnol", meaning=DateMeaning.LOSS, date=date(2026, 11, 2)),
+        ),
         loss_type=LossType.COLLISION,
         vehicle=Vehicle(vin="2HGFC2F59MH512345", year=2021, make="Honda", model="Civic EX"),
         incident_summary="Rear-ended while stopped at a red light.",
@@ -266,6 +271,7 @@ def test_computed_figures_say_plainly_when_nothing_is_payable():
     state = ClaimState(claim_id=lapsed.case_id, packet=lapsed.packet).evolve(
         extraction=extraction(
             source_doc_ids=(lapsed.packet.documents[0].doc_id,),
+            document_dates=(),
             policy_number=lapsed.policy.policy_number,
             incident_date=x.incident_date,
             reported_date=x.incident_date,
@@ -284,6 +290,7 @@ def test_frequent_claims_are_counted_by_code():
     state = ClaimState(claim_id=fraud.case_id, packet=fraud.packet).evolve(
         extraction=extraction(
             source_doc_ids=("doc-1005-fnol",),
+            document_dates=(),
             policy_number=fraud.policy.policy_number,
             incident_date=date(2026, 11, 20),
             reported_date=date(2026, 11, 29),
@@ -313,3 +320,80 @@ def test_a_corrected_estimate_discards_the_payout_built_on_the_wrong_one():
     )
     assert final.status is RunStatus.AWAITING_HUMAN
     assert final.investigation.recommendation.payout_cents == PAYOUT
+
+
+# --- dates are compared by code ----------------------------------------------------------
+
+
+def dated(*entries: tuple[str, DateMeaning, date], loss: date = date(2026, 11, 20)) -> Extraction:
+    return extraction(
+        incident_date=loss,
+        reported_date=loss,
+        document_dates=tuple(DocumentDate(doc_id=d, meaning=m, date=v) for d, m, v in entries),
+    )
+
+
+def test_loss_dates_that_disagree_are_called_out_with_the_gap():
+    # clm-1005: the claim form says 11/20, the police report 11/08
+    checks = prompts.date_checks(
+        dated(
+            ("doc-1005-fnol", DateMeaning.LOSS, date(2026, 11, 20)),
+            ("doc-1005-police", DateMeaning.LOSS, date(2026, 11, 8)),
+        )
+    )
+    assert checks[0] == (
+        "Loss dates the documents give: 2026-11-20 (doc-1005-fnol), 2026-11-08 "
+        "(doc-1005-police). They disagree, 12 days apart."
+    )
+
+
+def test_an_estimate_written_before_the_loss_is_called_out():
+    # clm-1025: the one claim the graph kept paying; the estimate predates the loss by a week
+    checks = prompts.date_checks(
+        dated(
+            ("doc-1025-fnol", DateMeaning.LOSS, date(2026, 10, 9)),
+            ("doc-1025-fnol", DateMeaning.REPORT, date(2026, 10, 11)),
+            ("doc-1025-estimate", DateMeaning.ESTIMATE, date(2026, 10, 2)),
+            ("doc-1025-estimate", DateMeaning.INSPECTION, date(2026, 10, 2)),
+            loss=date(2026, 10, 9),
+        )
+    )
+    assert checks == [
+        "Every document that dates the loss gives 2026-10-09.",
+        "Estimate in doc-1025-estimate dated 2026-10-02, 7 days before the loss date on the "
+        "claim form.",
+        "Inspection in doc-1025-estimate dated 2026-10-02, 7 days before the loss date on the "
+        "claim form.",
+    ]
+
+
+def test_dates_in_order_say_so_and_a_report_date_is_never_a_conflict():
+    checks = prompts.date_checks(
+        dated(
+            ("doc-fnol", DateMeaning.LOSS, date(2026, 11, 20)),
+            ("doc-fnol", DateMeaning.REPORT, date(2026, 11, 22)),
+            ("doc-police", DateMeaning.REPORT, date(2026, 11, 21)),  # reported to the police first
+            ("doc-estimate", DateMeaning.ESTIMATE, date(2026, 11, 24)),
+        )
+    )
+    assert checks == [
+        "Every document that dates the loss gives 2026-11-20.",
+        "No estimate or inspection is dated before the loss.",
+    ]
+
+
+def test_the_date_checks_reach_the_investigator_and_the_reviewer():
+    _, client = run(extraction(), investigation(), approve())
+    for node in (INV, REV):
+        (prompt,) = prompts_to(client, node)
+        assert "Every document that dates the loss gives 2026-11-02." in prompt
+
+
+def test_an_extraction_dating_a_document_that_is_not_in_the_claim_is_refused():
+    bad = extraction(
+        document_dates=(
+            DocumentDate(doc_id="doc-invented", meaning=DateMeaning.LOSS, date=date(2026, 11, 2)),
+        )
+    )
+    final, _ = run(bad)
+    assert final.halt_reason is HaltReason.INVALID_OUTPUT

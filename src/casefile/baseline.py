@@ -65,6 +65,8 @@ Part 2, the investigation. No figures are computed for you; work them out from t
 - Collision losses use the collision coverage; every other loss type uses comprehensive.
 - Maximum payable = min(coverage limit, estimate total) - deductible, in cents.
 - Frequent claims counts prior claims dated in the 24 months before the date of loss.
+- Compare the dates in document_dates: loss dates that differ, or an estimate or inspection
+  dated before the date of loss.
 Wherever the rules below say "computed by code", use your own computation instead.
 
 {prompts.TRIAGE_RULES}

@@ -22,6 +22,11 @@ the termination conditions are written and tested before any agent makes a model
 | 11 | Review UI: decide | Approve or reject with a note, through the same `decide_run` and `settle_run` the CLI uses; refusals shown as messages | The UI gets no gate logic of its own: the checks that already hold on the command line hold here, including the stale-snapshot check. | done |
 | 12 | Review UI: history | A run's snapshots step by step, a replay button (no model calls), a link to its trace in Jaeger | The audit trail in a browser, using what steps 6 and 8 already store. | done |
 | 13 | How-to video | A walkthrough recorded from the real UI being used, and the explainer's gate scene redrawn to match it | Every screen in the videos is a screen that exists. | done |
+| 14 | Dates as facts | The extractor reads every date with the document that states it; code compares them (loss dates that disagree, an estimate or inspection dated before the loss) | The claim the graph kept getting wrong turned on comparing two dates, left to a model. Same rule as the payout: the model reads, code computes. | done |
+| 15 | Reviewer notes | A notes field at the top of the reviewer's verdict, written before the decision | Field order is generation order. The reviewer's thinking belongs in its contract, not in a provider setting that can be off. | next |
+| 16 | Held-out claims | New test claims written after the prompts are frozen, never used to change a prompt | The first 30 were written alongside the rules, so they can't show how the system does on claims nobody tuned for. | |
+| 17 | Repeated runs | Every setup run three times, mean and spread reported; each reviewer send-back graded right or wrong | One run per setup can't separate 27 from 29, and the reviewer's precision has never been measured. | |
+| 18 | Refresh | New numbers in the README, TRADEOFF, chart and screenshots; `make restore` points at the new runs | Steps 14 and 15 change what the model is asked, so the old recordings no longer replay under the new code. They stay as the record of the first version. | |
 
 ## Decisions
 
@@ -625,3 +630,20 @@ Making the video found a bug from step 11. The success banner came from `?done=`
 alone, so a typed link like `?done=approved` showed "Approved and written to the claims
 system" on a claim nobody had decided. Now the banner shows only when the claim's state
 agrees, with a test that fails without the fix.
+
+**Dates are compared by code (step 14).** The lesson from step 9: clm-1025 turns on a repair
+estimate dated a week before the loss, and the graph paid it in most runs. Deciding that
+10/02 comes before 10/09 is arithmetic, and arithmetic already had a rule in this project:
+the model reads, code computes. So the extraction now carries `document_dates`, every date a
+document gives for the loss, the report, an estimate or an inspection, each with the id of
+the document that states it. Code compares them and adds two kinds of line to the computed
+figures: loss dates that disagree (with the gap in days), and an estimate or inspection
+dated before the loss. The `date_inconsistency` rule now names the second case, which it only
+implied before.
+
+Given up: one more field for the extractor to fill, on every claim. Considered: a free-text
+"dates" note, or asking the investigator to compare dates more carefully. Both leave the
+comparison to a model. A report date is never compared, since a police report and the claim
+form can be filed on different days for honest reasons. The state refuses a date that cites
+a document not in the claim, like any other citation. The single-prompt baseline fills the
+same field and is told to compare the dates itself, as it already does for the payout.

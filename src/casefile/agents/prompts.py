@@ -20,7 +20,7 @@ from __future__ import annotations
 import json
 from datetime import timedelta
 
-from casefile.contracts import ClaimState, ReviewDecision, ReviewTarget
+from casefile.contracts import ClaimState, DateMeaning, Extraction, ReviewDecision, ReviewTarget
 from casefile.contracts.base import Contract
 from casefile.contracts.records import coverage_kind_for
 from casefile.contracts.rules import PayoutBlocked, payout_ceiling
@@ -36,7 +36,8 @@ Finding codes. Report every problem the evidence supports, each with the ids tha
   is far above what this damage usually costs.
 - frequent_claims: three or more prior claims on the policy in the 24 months before the loss
   (the computed figures give the count).
-- date_inconsistency: the documents disagree about when the loss happened.
+- date_inconsistency: the documents disagree about when the loss happened, or a repair
+  estimate or inspection is dated before the loss (the computed figures compare the dates).
 - vehicle_mismatch: the documents describe different vehicles (VIN, year, make or model).
 - missing_document: a document needed to settle the claim is not in the file. Needed: the
   repair estimate; a police report for a theft; a document another document says is attached
@@ -65,6 +66,9 @@ Rules:
 - policy_number, incident_date, reported_date, vehicle: as stated on the first notice of loss
   (fnol). If other documents give a different date or vehicle, still record the fnol values
   and mention the difference in incident_summary.
+- document_dates: every date any document gives for the loss, the report, a repair estimate
+  or an inspection, each with the id of the document that states it, the fnol included. Copy
+  each date as written; don't decide which one is right.
 - loss_type: collision (hit a vehicle or an object), weather (hail, flood, storm, falling
   tree), theft, vandalism, or glass (damage to glass only).
 - Money is in integer cents: $2,340.00 is 234000.
@@ -161,7 +165,39 @@ def computed_figures(state: ClaimState) -> str:
     recent = [c for c in state.prior_claims or () if window_start <= c.incident_date]
     lines.append(f"Prior claims in the 24 months before {x.incident_date}: {len(recent)}.")
     lines.append(f"Days from loss to report: {(x.reported_date - x.incident_date).days}.")
+    lines.extend(date_checks(x))
     return "\n".join(f"- {line}" for line in lines)
+
+
+def date_checks(x: Extraction) -> list[str]:
+    """Compare the dates the documents state. A model reads each date; code does the comparing,
+    because "is 10/02 before 10/09" is exactly the kind of question a model gets wrong."""
+    loss = sorted(
+        {x.incident_date} | {d.date for d in x.document_dates if d.meaning is DateMeaning.LOSS}
+    )
+    if len(loss) > 1:
+        stated = ", ".join(
+            f"{d.date} ({d.doc_id})" for d in x.document_dates if d.meaning is DateMeaning.LOSS
+        )
+        lines = [
+            f"Loss dates the documents give: {stated}. They disagree, "
+            f"{(loss[-1] - loss[0]).days} days apart."
+        ]
+    else:
+        lines = [f"Every document that dates the loss gives {x.incident_date}."]
+    early = [
+        d
+        for d in x.document_dates
+        if d.meaning in (DateMeaning.ESTIMATE, DateMeaning.INSPECTION) and d.date < x.incident_date
+    ]
+    for d in sorted(early, key=lambda d: (d.date, d.doc_id)):
+        lines.append(
+            f"{d.meaning.value.capitalize()} in {d.doc_id} dated {d.date}, "
+            f"{(x.incident_date - d.date).days} days before the loss date on the claim form."
+        )
+    if not early:
+        lines.append("No estimate or inspection is dated before the loss.")
+    return lines
 
 
 def feedback(state: ClaimState, target: ReviewTarget) -> str:

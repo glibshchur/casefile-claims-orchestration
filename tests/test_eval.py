@@ -50,6 +50,7 @@ def oracle_state(case: Case, *, payout_cents: int | None = None, drop_findings: 
         policy_number=case.policy.policy_number,
         incident_date=incident,
         reported_date=incident,
+        document_dates=(),
         loss_type=x.loss_type or LossType.COLLISION,
         vehicle=Vehicle(vin="1HGCM82633A004352", year=2020, make="Make", model="Model"),
         incident_summary="Oracle extraction.",
