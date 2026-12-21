@@ -12,18 +12,26 @@ step, rather than one LangGraph channel per field. Merging field by field would 
 LangGraph's own recursion limit is set just above ``max_steps``. Our guards always stop a run
 first, so if LangGraph's limit ever fires, a guard is broken: the run fails loudly instead
 of quietly stopping.
+
+A run can start from any saved state, not only a fresh claim (step 6). Where to go next is a
+function of the state alone, so resuming needs nothing but the snapshot. The one subtlety: a
+snapshot taken right after a supervisor visit already counts that visit, so the run goes
+straight to the node the supervisor chose, rather than visiting the supervisor twice.
 """
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
 from casefile.agents import Worker
 from casefile.bounds import enter
-from casefile.contracts import ClaimState, NodeName
-from casefile.supervisor import WORKERS, supervise
+from casefile.contracts import ClaimState, NodeName, RunStatus
+from casefile.supervisor import WORKERS, route, supervise
+
+OnStep = Callable[[ClaimState], None]
 
 
 class GraphState(TypedDict):
@@ -31,44 +39,58 @@ class GraphState(TypedDict):
     next: NodeName | None
 
 
-def _supervisor(s: GraphState) -> GraphState:
-    claim, nxt = supervise(s["claim"])
-    return {"claim": claim, "next": nxt}
-
-
-def _node(name: NodeName, worker: Worker):
-    def run(s: GraphState) -> GraphState:
-        # The visit is recorded before the work, so a node that fails still shows in the path.
-        return {"claim": worker(enter(s["claim"], name)), "next": None}
-
-    return run
+def _entry(s: GraphState) -> str:
+    claim = s["claim"]
+    if claim.status is RunStatus.RUNNING and claim.path and claim.path[-1] is NodeName.SUPERVISOR:
+        return route(claim).value  # resuming right after a supervisor visit
+    return NodeName.SUPERVISOR.value
 
 
 def _after_supervisor(s: GraphState) -> str:
     return s["next"].value if s["next"] is not None else END
 
 
-def build_graph(workers: dict[NodeName, Worker]):
+def build_graph(workers: dict[NodeName, Worker], on_step: OnStep | None = None):
+    """``on_step`` gets every new state, after each node that changed it (to snapshot it)."""
     missing = set(WORKERS) - set(workers)
     if missing:
         raise ValueError(f"no worker for {sorted(missing)}")
+
+    def changed(before: ClaimState, after: ClaimState) -> None:
+        if on_step is not None and after is not before:
+            on_step(after)
+
+    def supervisor(s: GraphState) -> GraphState:
+        claim, nxt = supervise(s["claim"])
+        changed(s["claim"], claim)
+        return {"claim": claim, "next": nxt}
+
+    def node(name: NodeName, worker: Worker):
+        def run(s: GraphState) -> GraphState:
+            # The visit is recorded before the work, so a node that fails still shows in the
+            # path of the state it returns.
+            claim = worker(enter(s["claim"], name))
+            changed(s["claim"], claim)
+            return {"claim": claim, "next": None}
+
+        return run
+
     graph = StateGraph(GraphState)
-    graph.add_node(NodeName.SUPERVISOR.value, _supervisor)
+    graph.add_node(NodeName.SUPERVISOR.value, supervisor)
     for name in WORKERS:
-        graph.add_node(name.value, _node(name, workers[name]))
+        graph.add_node(name.value, node(name, workers[name]))
         graph.add_edge(name.value, NodeName.SUPERVISOR.value)
-    graph.add_edge(START, NodeName.SUPERVISOR.value)
-    graph.add_conditional_edges(
-        NodeName.SUPERVISOR.value,
-        _after_supervisor,
-        [*(n.value for n in WORKERS), END],
-    )
+    targets = [*(n.value for n in WORKERS), END]
+    graph.add_conditional_edges(START, _entry, [NodeName.SUPERVISOR.value, *targets[:-1]])
+    graph.add_conditional_edges(NodeName.SUPERVISOR.value, _after_supervisor, targets)
     return graph.compile()
 
 
-def run_claim(state: ClaimState, workers: dict[NodeName, Worker]) -> ClaimState:
-    """Run one claim until the supervisor stops it. Returns the final state."""
-    graph = build_graph(workers)
+def run_claim(
+    state: ClaimState, workers: dict[NodeName, Worker], on_step: OnStep | None = None
+) -> ClaimState:
+    """Run a claim from ``state`` until the supervisor stops it. Returns the final state."""
+    graph = build_graph(workers, on_step)
     # Each node visit is one LangGraph step. A run takes at most max_steps visits, plus the
     # supervisor's final check, which halts without entering. One more is slack.
     limit = state.limits.max_steps + 2

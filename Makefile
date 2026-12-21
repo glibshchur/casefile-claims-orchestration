@@ -1,10 +1,14 @@
 SYSTEM ?= null
+LOCAL_DB = postgresql://casefile:casefile@localhost:5433/casefile
 
-.PHONY: help install test live lint fmt schemas eval
+.PHONY: help install test test-db live lint fmt schemas eval db db-down runs
 
 help:
 	@echo "make install   create the venv and install everything (uv sync)"
 	@echo "make test      run the test suite (no API keys, no services needed)"
+	@echo "make db        start Postgres in Docker (port 5433); make db-down stops it"
+	@echo "make test-db   the full suite, store tests included, against that Postgres"
+	@echo "make runs      list stored runs; replay with: uv run python -m casefile.runs replay <run>"
 	@echo "make live      check the real Gemini API (needs GEMINI_API_KEY in .env)"
 	@echo "make lint      ruff lint + format check, same as CI"
 	@echo "make fmt       auto-format and auto-fix"
@@ -16,6 +20,9 @@ install:
 
 test:
 	uv run pytest -q
+
+test-db:
+	CASEFILE_DATABASE_URL=$(LOCAL_DB) uv run pytest -q -rs
 
 live:
 	uv run pytest -q -m live -rs
@@ -33,3 +40,12 @@ schemas:
 
 eval:
 	uv run python -m casefile.eval.run --system $(SYSTEM)
+
+db:
+	docker compose up -d --wait
+
+db-down:
+	docker compose down
+
+runs:
+	uv run python -m casefile.runs list

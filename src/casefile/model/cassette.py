@@ -13,6 +13,11 @@ recording, and pretending otherwise would make the replay test meaningless.
 File format: JSON Lines. One header line (model and price, so the replay bills the same), then
 one line per token count and one per answer, in the order they happened. Plain text on
 purpose: a reviewer can open a recording and read what the model said.
+
+Positions in a recording (step 6). ``RecordingClient.lines`` counts the lines after the
+header; each claim snapshot stores that number. ``ReplayClient(path, skip=n)`` then ignores
+the first n lines, so a replay that starts from a snapshot halfway through a run is served
+the answers from that point on.
 """
 
 from __future__ import annotations
@@ -34,14 +39,30 @@ class ReplayMismatch(RuntimeError):
 
 
 class RecordingClient:
-    """Passes every call to a real client and appends what happened to a file."""
+    """Passes every call to a real client and appends what happened to a file.
 
-    def __init__(self, inner: ModelClient, path: Path):
+    ``keep`` continues an existing recording instead of starting a new one: its first
+    ``keep`` lines are kept and anything after them is dropped. That's for resuming after a
+    crash. Lines written after the last snapshot belong to work the crash lost; the resumed
+    run redoes that work and records it again, so the recording matches the snapshots.
+    """
+
+    def __init__(self, inner: ModelClient, path: Path, *, keep: int | None = None):
         self._inner = inner
         self.path = path
-        path.parent.mkdir(parents=True, exist_ok=True)
         header = {"kind": "header", "format": FORMAT, "model": inner.model, **asdict(inner.price)}
-        path.write_text(json.dumps(header) + "\n")
+        if keep is None:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(header) + "\n")
+            self.lines = 0
+            return
+        old = path.read_text().splitlines()
+        if not old or json.loads(old[0]) != header:
+            raise ReplayMismatch(f"{path} was recorded with a different model or price")
+        if keep > len(old) - 1:
+            raise ReplayMismatch(f"{path} has {len(old) - 1} lines, cannot keep {keep}")
+        path.write_text("\n".join(old[: keep + 1]) + "\n")
+        self.lines = keep
 
     @property
     def model(self) -> str:
@@ -55,6 +76,7 @@ class RecordingClient:
         # Written as it happens, so a run that crashes halfway still leaves its answers behind.
         with self.path.open("a") as f:
             f.write(json.dumps(line) + "\n")
+        self.lines += 1
 
     def count_input_tokens(self, request: ModelRequest) -> int:
         n = self._inner.count_input_tokens(request)
@@ -76,9 +98,10 @@ class RecordingClient:
 
 
 class ReplayClient:
-    """Serves recorded answers in order. Never calls a model."""
+    """Serves recorded answers in order, starting after the first ``skip`` lines. Never
+    calls a model."""
 
-    def __init__(self, path: Path):
+    def __init__(self, path: Path, *, skip: int = 0):
         lines = [json.loads(s) for s in path.read_text().splitlines() if s.strip()]
         if not lines or lines[0].get("kind") != "header" or lines[0].get("format") != FORMAT:
             raise ReplayMismatch(f"{path} is not a format-{FORMAT} recording")
@@ -87,7 +110,9 @@ class ReplayClient:
         self._price = Price(header["input_per_mtok"], header["output_per_mtok"])
         self._counts: dict[str, deque[int]] = defaultdict(deque)
         self._replies: dict[str, deque[dict[str, Any]]] = defaultdict(deque)
-        for line in lines[1:]:
+        if skip > len(lines) - 1:
+            raise ReplayMismatch(f"{path} has {len(lines) - 1} lines, cannot skip {skip}")
+        for line in lines[1 + skip :]:
             if line["kind"] == "count":
                 self._counts[line["key"]].append(line["tokens"])
             elif line["kind"] == "reply":

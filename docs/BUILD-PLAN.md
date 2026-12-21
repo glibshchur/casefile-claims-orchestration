@@ -14,7 +14,7 @@ the termination conditions are written and tested before any agent makes a model
 | 3 | Bounds | Token and dollar budget, max step count, reviewer loop guard, cost meter | Tested against a deliberately looping fake, with no model involved. The ceiling is code, not hope. | done |
 | 4 | Model client | One interface: a Gemini adapter, a scripted fake, a recorder for replay | Tests and CI run with no key. Replay needs recorded model outputs, since models are not deterministic. | done |
 | 5 | Agents and graph | Supervisor, extractor, investigator, reviewer in LangGraph, guards on the edges | Agents arrive only now, inside limits that already exist and are already tested. | done |
-| 6 | State store | Postgres in Docker, a snapshot per step keyed by claim and step | Makes resume and replay real: a run is a sequence of stored states, not process memory. | |
+| 6 | State store | Postgres in Docker, a snapshot per step keyed by claim and step | Makes resume and replay real: a run is a sequence of stored states, not process memory. | done |
 | 7 | Human gate | Hard interrupt before any payout recommendation or claims-system write | Blocking, not advisory. The graph cannot reach a payout without a recorded approval. | |
 | 8 | Tracing | OpenTelemetry span per node; node path exported per run | The ship gate wants the exact path of every run, read from the trace, not from logs. | |
 | 9 | Ship gate | 30 claims run and recorded, one replay, cost chart, single-prompt baseline, README and TRADEOFF | The numbers and the recommendation are what a reviewer actually reads. | |
@@ -213,3 +213,63 @@ mistakes (a wrong deductible, missed fraud signals, an ignored vehicle mismatch,
 estimate total), it sent back all four to the right specialist with the right issue code, and
 it approved the correct control. Three of those checks are now permanent live tests, stable
 over three runs. The ship gate's "a real run with a send-back" is not met yet.
+
+**Our own snapshot table, not LangGraph's checkpointer (step 6).** LangGraph's Postgres
+checkpointer stores opaque, framework-versioned blobs. Ours stores each step's whole
+`ClaimState` as JSON of a versioned contract, plus a few copied-out columns (last node, status,
+steps, cost), so "which claims stopped on the dollar ceiling?" is one SQL query and a snapshot
+outlives an upgrade of the graph library. Given up: LangGraph's built-in time travel and
+pending-write bookkeeping. Would change if we needed LangGraph features that only work with its
+own checkpointer.
+
+**Snapshots are append-only and checked on the way out (step 6).** A run is a numbered sequence;
+`(run_id, seq)` is the primary key, so two processes driving the same run collide loudly
+instead of interleaving. Every snapshot is re-validated when loaded: a test edits one by hand
+in Postgres to pay far above the policy's ceiling, and it can't be loaded or resumed.
+
+**Resume and replay need nothing but the state (step 6).** Where to go next is a function of
+the state alone (step 3), so resuming is "run the graph from the last snapshot". The one
+subtlety: a snapshot taken right after a supervisor visit already counts that visit, so the
+graph goes straight to the node the supervisor chose. Replay starts from any snapshot and uses
+the recorded model answers; each snapshot stores how far the recording had got, so a replay
+from the middle is served the answers from that point on. Tests replay a run with a send-back
+from every one of its snapshots, and crash runs during each model call and between a paid call
+and its save; every resumed run ends where an uninterrupted one does and still replays.
+
+**A known gap: a crash between a paid call and its save (step 6).** The call's answer is
+recorded, but the snapshot that would have counted its cost never lands. On resume, the
+recording is cut back to the last snapshot and the step is redone, so the record stays
+consistent, but that one call's cost is missing from the claim's usage. At most one call per
+crash. Closing it would mean writing the cost before the call returns. This happened for real,
+below.
+
+**Postgres runs in CI (step 6).** The store tests run against both stores, the in-memory one
+and Postgres, as a GitHub Actions service container, so the two can't drift apart. Locally,
+`make db` then `make test-db`.
+
+**What happened on the real runs (step 6).** On 2026-12-21, Docker Desktop stopped in the middle
+of an eval, taking Postgres with it, partway through claim clm-1003. The extractor's answer had
+been recorded and paid for (about $0.0012) but not saved. After restarting Postgres,
+`casefile.runs resume` cut the recording back, redid the extraction and finished the claim, and
+a replay from its first snapshot reached the identical final state. That crashed batch wrote no
+results file; its three runs are kept in `results/recordings/`.
+
+A clean second run of all 8 claims scored 7 of 8
+([results](../results/2026-12-21-gemini-2.json)). clm-1007, which passed on the first run,
+stopped with `invalid_output`: the reviewer "thought out loud" inside an issue's detail
+("...wait, the investigator payout is 93000 which is correct, but let me check... Wait, let me
+re-evaluate."), then approved while still listing an issue. That broke two rules: the detail
+ran past 300 characters (Gemini doesn't enforce lengths, as step 4 found) and an approval
+can't carry issues. The claim stopped and goes to a person, which is the intended outcome for an
+answer the system can't trust. Two lessons: the same claim at temperature 0 can go differently
+on different runs, and the reviewer may need room to reason. Step 9 measures how often this
+happens over 30 claims and tries a thinking budget for the reviewer, at a measured cost.
+
+All 8 stored runs were then replayed from Postgres, each from snapshot 0 and from snapshot 4,
+with no model called: 16 of 16 reached the identical final state, the halted clm-1007 included
+([output](../results/replays/2026-12-21.txt)).
+
+**Records are not recorded (step 6).** A replay that starts before the investigator looks the
+policy up again, from the same case files. In production the policy system can change between
+a run and its replay, so lookups would be recorded like model answers. Not done here, because
+the case files never change.

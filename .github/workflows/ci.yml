@@ -8,6 +8,22 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    # A real Postgres, so the snapshot store is tested against the database it runs on,
+    # not only against the in-memory stand-in.
+    services:
+      postgres:
+        image: postgres:19
+        env:
+          POSTGRES_USER: casefile
+          POSTGRES_PASSWORD: casefile
+          POSTGRES_DB: casefile
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U casefile -d casefile"
+          --health-interval 2s --health-timeout 3s --health-retries 30
+    env:
+      CASEFILE_DATABASE_URL: postgresql://casefile:casefile@localhost:5432/casefile
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
@@ -18,4 +34,5 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       # No API keys here on purpose: tests run against a scripted fake model.
-      - run: uv run pytest -q
+      # -rs lists skipped tests, so a Postgres test silently skipping would show in the log.
+      - run: uv run pytest -q -rs

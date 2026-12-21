@@ -1,0 +1,67 @@
+Replays of the stored runs in results/2026-12-21-gemini-2.json, from Postgres snapshots
+and the recorded model answers. No model was called. Command: uv run python -m casefile.runs replay <run> --from <seq>
+
+replayed clm-1001-0470dea9 from snapshot 0
+  stored:   awaiting_human, 8 steps, $0.0030
+  replayed: awaiting_human, 8 steps, $0.0030
+  identical final state: True; recorded answers left unused: 0
+replayed clm-1001-0470dea9 from snapshot 4
+  stored:   awaiting_human, 8 steps, $0.0030
+  replayed: awaiting_human, 8 steps, $0.0030
+  identical final state: True; recorded answers left unused: 0
+replayed clm-1002-fb06c4ca from snapshot 0
+  stored:   awaiting_human, 8 steps, $0.0036
+  replayed: awaiting_human, 8 steps, $0.0036
+  identical final state: True; recorded answers left unused: 0
+replayed clm-1002-fb06c4ca from snapshot 4
+  stored:   awaiting_human, 8 steps, $0.0036
+  replayed: awaiting_human, 8 steps, $0.0036
+  identical final state: True; recorded answers left unused: 0
+replayed clm-1003-09b0be59 from snapshot 0
+  stored:   awaiting_human, 8 steps, $0.0027
+  replayed: awaiting_human, 8 steps, $0.0027
+  identical final state: True; recorded answers left unused: 0
+replayed clm-1003-09b0be59 from snapshot 4
+  stored:   awaiting_human, 8 steps, $0.0027
+  replayed: awaiting_human, 8 steps, $0.0027
+  identical final state: True; recorded answers left unused: 0
+replayed clm-1004-2f1b53a6 from snapshot 0
+  stored:   awaiting_human, 8 steps, $0.0028
+  replayed: awaiting_human, 8 steps, $0.0028
+  identical final state: True; recorded answers left unused: 0
+replayed clm-1004-2f1b53a6 from snapshot 4
+  stored:   awaiting_human, 8 steps, $0.0028
+  replayed: awaiting_human, 8 steps, $0.0028
+  identical final state: True; recorded answers left unused: 0
+replayed clm-1005-c3f391b4 from snapshot 0
+  stored:   awaiting_human, 8 steps, $0.0039
+  replayed: awaiting_human, 8 steps, $0.0039
+  identical final state: True; recorded answers left unused: 0
+replayed clm-1005-c3f391b4 from snapshot 4
+  stored:   awaiting_human, 8 steps, $0.0039
+  replayed: awaiting_human, 8 steps, $0.0039
+  identical final state: True; recorded answers left unused: 0
+replayed clm-1006-8d1c1b33 from snapshot 0
+  stored:   awaiting_human, 8 steps, $0.0021
+  replayed: awaiting_human, 8 steps, $0.0021
+  identical final state: True; recorded answers left unused: 0
+replayed clm-1006-8d1c1b33 from snapshot 4
+  stored:   awaiting_human, 8 steps, $0.0021
+  replayed: awaiting_human, 8 steps, $0.0021
+  identical final state: True; recorded answers left unused: 0
+replayed clm-1007-429c5d86 from snapshot 0
+  stored:   halted (invalid_output), 6 steps, $0.0031
+  replayed: halted (invalid_output), 6 steps, $0.0031
+  identical final state: True; recorded answers left unused: 0
+replayed clm-1007-429c5d86 from snapshot 4
+  stored:   halted (invalid_output), 6 steps, $0.0031
+  replayed: halted (invalid_output), 6 steps, $0.0031
+  identical final state: True; recorded answers left unused: 0
+replayed clm-1008-21888eea from snapshot 0
+  stored:   awaiting_human, 8 steps, $0.0030
+  replayed: awaiting_human, 8 steps, $0.0030
+  identical final state: True; recorded answers left unused: 0
+replayed clm-1008-21888eea from snapshot 4
+  stored:   awaiting_human, 8 steps, $0.0030
+  replayed: awaiting_human, 8 steps, $0.0030
+  identical final state: True; recorded answers left unused: 0

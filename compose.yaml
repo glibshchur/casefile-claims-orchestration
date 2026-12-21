@@ -1,0 +1,21 @@
+# Postgres for claim snapshots. `make db` starts it, `make db-down` stops it (data is kept).
+# Port 5433 on the host, so it doesn't clash with a Postgres already running on 5432.
+services:
+  postgres:
+    image: postgres:19
+    environment:
+      POSTGRES_USER: casefile
+      POSTGRES_PASSWORD: casefile # local development only; never a real secret
+      POSTGRES_DB: casefile
+    ports:
+      - "5433:5432"
+    volumes:
+      - casefile-pg:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U casefile -d casefile"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  casefile-pg:

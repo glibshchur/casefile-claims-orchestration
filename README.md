@@ -14,9 +14,11 @@ records.
 
 ## Results
 
-_Filled in at the ship gate._ First real run, 2026-12-21: 8 of 8 seed claims, $0.0030 per
-claim on average, no reviewer send-backs ([results/2026-12-21-gemini.json](results/2026-12-21-gemini.json)).
-That's a smoke test on 8 cases written alongside the prompts, not the result; see
+_Filled in at the ship gate._ Two real runs so far, both on 2026-12-21: 8 of 8 seed claims
+([first](results/2026-12-21-gemini.json)), then 7 of 8
+([second](results/2026-12-21-gemini-2.json)), where one claim was stopped safely because the
+reviewer's answer broke the contract. About $0.003 per claim, no reviewer send-backs yet. These
+are smoke tests on 8 cases written alongside the prompts, not the result; see
 [the build plan](docs/BUILD-PLAN.md) for what was checked and what wasn't.
 
 ## How to run
@@ -26,7 +28,12 @@ uv sync
 make test                  # no key, no network, no cost
 cp .env.example .env       # then add your GEMINI_API_KEY
 make live                  # checks the real Gemini API, about one cent
-make eval SYSTEM=gemini    # runs every eval claim through the graph, a few cents
+make db                    # Postgres in Docker, for snapshots (port 5433)
+make test-db               # the suite again, store tests against that Postgres
+make eval SYSTEM=gemini    # every eval claim through the graph, a few cents, stored as runs
+make runs                  # stored runs and how each ended
+uv run python -m casefile.runs show <run_id>             # one run, step by step
+uv run python -m casefile.runs replay <run_id> --from 4  # re-run from a snapshot, no model
 ```
 
 ## How it works
@@ -40,7 +47,8 @@ recommendation and every write back to the claims system.
 ## Ship gate
 
 - [ ] 30 recorded claim runs, each with a trace showing the exact node path taken
-- [ ] One run replayed from a stored snapshot, reaching the same terminal state
+- [x] One run replayed from a stored snapshot, reaching the same terminal state
+  ([16 replays](results/replays/2026-12-21.txt), all identical)
 - [ ] The reviewer sends work back at least once and the graph still terminates
 - [ ] Cost per claim charted, with the ceiling enforced by code
 

@@ -5,8 +5,10 @@
 A "system" is anything that takes a case and returns the final ClaimState of a run:
 
 - ``null`` does nothing. It proves the grader fails an empty run.
-- ``gemini`` is the real graph: four workers on Gemini, every answer recorded to
-  ``results/recordings/<date>-gemini/<case>.jsonl`` so the run can be replayed exactly.
+- ``gemini`` is the real graph: four workers on Gemini. Each claim is a stored run: a
+  snapshot per step in Postgres (when ``CASEFILE_DATABASE_URL`` is set; in memory
+  otherwise) and every answer recorded to ``results/recordings/<run_id>.jsonl``, so any
+  run can be replayed exactly. The run ids go in the results file.
 
 A single-prompt baseline joins in step 9, graded the same way on the same cases.
 
@@ -23,13 +25,11 @@ from collections.abc import Callable
 from datetime import date
 from pathlib import Path
 
-from casefile.agents import InMemoryRecords, make_workers
+from casefile.agents import InMemoryRecords
 from casefile.contracts import ClaimState
 from casefile.env import load_env
 from casefile.eval.cases import DEFAULT_DIR, Case, load_cases
 from casefile.eval.scoring import render_markdown, score, summarize
-from casefile.graph import run_claim
-from casefile.model import RecordingClient
 
 System = Callable[[Case], ClaimState]
 
@@ -41,20 +41,35 @@ def null_system(case: Case) -> ClaimState:
     return ClaimState(claim_id=case.case_id, packet=case.packet)
 
 
-def gemini_system(case: Case) -> ClaimState:
+class GeminiSystem:
     """The real graph on Gemini. Records come from the case: the eval's 'systems of record'."""
-    from casefile.model.gemini import GeminiClient  # only this system needs Google's SDK
 
-    folder = RESULTS_DIR / "recordings" / f"{date.today().isoformat()}-gemini"
-    client = RecordingClient(GeminiClient(), folder / f"{case.case_id}.jsonl")
-    records = InMemoryRecords([case.policy], case.prior_claims)
-    start = ClaimState(claim_id=case.case_id, packet=case.packet)
-    return run_claim(start, make_workers(client, records))
+    def __init__(self) -> None:
+        self.run_ids: dict[str, str] = {}
+        self._client = None
+        self._store = None
+
+    def __call__(self, case: Case) -> ClaimState:
+        from casefile.model.gemini import GeminiClient  # only this system needs Google's SDK
+        from casefile.runs import start_run
+        from casefile.store import MemoryStore, PostgresStore
+
+        if self._client is None:
+            self._client = GeminiClient()
+            self._store = PostgresStore.from_env() or MemoryStore()
+        run_id, final = start_run(
+            ClaimState(claim_id=case.case_id, packet=case.packet),
+            client=self._client,
+            records=InMemoryRecords([case.policy], case.prior_claims),
+            store=self._store,
+        )
+        self.run_ids[case.case_id] = run_id
+        return final
 
 
 SYSTEMS: dict[str, System] = {
     "null": null_system,
-    "gemini": gemini_system,
+    "gemini": GeminiSystem(),
 }
 
 
@@ -62,6 +77,7 @@ def evaluate(system_name: str, cases: list[Case]) -> dict:
     system = SYSTEMS[system_name]
     scores = [score(case, system(case)) for case in cases]
     summary = summarize(scores)
+    run_ids = getattr(system, "run_ids", {})
     return {
         "system": system_name,
         "date": date.today().isoformat(),
@@ -69,6 +85,7 @@ def evaluate(system_name: str, cases: list[Case]) -> dict:
         "summary": summary.model_dump(mode="json"),
         "scores": [s.model_dump(mode="json") for s in scores],
         "markdown": render_markdown(system_name, summary, scores),
+        "runs": {c.case_id: run_ids[c.case_id] for c in cases if c.case_id in run_ids},
     }
 
 
@@ -83,7 +100,12 @@ def main() -> None:
 
     result = evaluate(args.system, load_cases(args.cases))
     args.out.mkdir(parents=True, exist_ok=True)
+    # Never overwrite an earlier result from the same day: bad runs stay on record too.
     path = args.out / f"{result['date']}-{args.system}.json"
+    n = 2
+    while path.exists():
+        path = args.out / f"{result['date']}-{args.system}-{n}.json"
+        n += 1
     path.write_text(json.dumps(result, indent=2) + "\n")
     print(result["markdown"])
     print(f"wrote {path}")
