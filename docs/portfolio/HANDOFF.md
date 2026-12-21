@@ -190,4 +190,4 @@ Be ready to show the code behind each answer:
 - **What stops an agent paying out on its own?** Only `runs.py` may import `claims.py`, and a test enforces it; the write re-validates the whole claim. `src/casefile/claims.py`, `tests/test_gate.py`
 - **How do you know the date check doesn't invent conflicts?** It only compares dates the document writes; `stated_in()` in `src/casefile/agents/prompts.py`, found by a held-out claim where an estimate number was read as a date.
 - **Is the reviewer worth it?** Measured, barely: `src/casefile/eval/reviews.py` grades every decision. The honest answer is in `docs/TRADEOFF.md`.
-- **What would you change?** "What changed after the first version" in the README: settle the business rules with an adjuster first, and have someone else write test claims.
+- **What would you change?** Settle the business rules with an adjuster before building, have someone else write the test claims, and make code check what each date means, not only that its document writes it (the final run's one miss, clm-1010). `docs/TRADEOFF.md` has the rest.

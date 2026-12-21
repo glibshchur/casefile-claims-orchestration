@@ -71,8 +71,9 @@ make jaeger                # optional trace viewer at http://localhost:16686
 A supervisor routes each claim through three specialists (extractor, investigator, reviewer).
 Every handoff is a typed object, never free text. Code, not a model, does every comparison
 the outcome depends on: coverage, limits, the maximum payable, prior claims in the window, and
-whether the documents' dates agree (counting only dates a document actually writes). Claim state lives in an external store with a
-snapshot per step, so any run can be resumed or replayed. A budget in tokens and dollars and a
+whether the documents' dates agree (counting only dates a document actually writes). Claim
+state lives in an external store with a snapshot per step, so any run can be resumed or
+replayed. A budget in tokens and dollars and a
 step limit terminate the graph in code, and a human approval gate sits in front of every payout
 recommendation and every write back to the claims system: a claim parks at the gate as a stored
 snapshot, a named person approves or rejects the exact snapshot they reviewed, and only an
@@ -116,23 +117,3 @@ figure and date between reading and judging; no wrong payment reached a person i
 run), and where they don't (1.6 times the cost, a reviewer that caught about one error in five
 when it was measured, and most of the safety comes from controls that would wrap a single
 prompt just as well).
-
-## What changed after the first version
-
-The first version shipped with five lessons written down. Three of them became code, one
-became a measurement, and one is still a lesson:
-
-- **Dates are compared by code,** like the payout, and only dates a document actually writes
-  count. The claim the first version kept paying (an estimate dated before the loss) is now
-  caught in every run. Checking that a date is written in its document came later, after a
-  held-out claim showed the extractor reading an estimate number as a date.
-- **The reviewer thinks inside its contract:** a notes field it fills before deciding, instead
-  of a provider setting that was quietly off at "low".
-- **Held-out claims,** written after the prompts were frozen. The first set found that bug,
-  and fixing it spent the set, so a second was written; the build plan records both.
-- **Every setup run three times,** with the spread reported, and every reviewer decision graded
-  against the answer key. That measurement is what showed the reviewer is weak.
-- **Still a lesson: settle the business rules with an adjuster before building.** "A missing
-  document" meant three different things over a week; each change cost a rerun. And the
-  claims, both sets, were written by the same person as the rules; a second author would test
-  them harder.
