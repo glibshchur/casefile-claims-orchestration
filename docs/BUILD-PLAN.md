@@ -21,7 +21,7 @@ the termination conditions are written and tested before any agent makes a model
 | 10 | Review UI: read | A small web app: the queue of claims waiting at the gate, and one claim's page (recommendation, findings, the documents they cite, cost and path) | A person can't approve what they can't read. Read-only first, so showing a claim is tested before anything can change one. | done |
 | 11 | Review UI: decide | Approve or reject with a note, through the same `decide_run` and `settle_run` the CLI uses; refusals shown as messages | The UI gets no gate logic of its own: the checks that already hold on the command line hold here, including the stale-snapshot check. | done |
 | 12 | Review UI: history | A run's snapshots step by step, a replay button (no model calls), a link to its trace in Jaeger | The audit trail in a browser, using what steps 6 and 8 already store. | done |
-| 13 | How-to video | A walkthrough recorded from the real UI being used, and the explainer's gate scene redrawn to match it | Every screen in the videos is a screen that exists. | planned |
+| 13 | How-to video | A walkthrough recorded from the real UI being used, and the explainer's gate scene redrawn to match it | Every screen in the videos is a screen that exists. | done |
 
 ## Decisions
 
@@ -609,3 +609,19 @@ Jaeger link only when spans are being exported.
 Tried on the real database, viewing only: clm-1023's 13 snapshots; replaying from 0 and from
 7 both gave an identical final state; the database still holds 13 snapshots and no trace
 file changed.
+
+**Videos from the real UI (step 13).** Both videos live outside this repo, in
+`../casefile-explainer`:
+- The how-to (91 s) was recorded from the UI itself: a script drives a browser through the
+  queue, rejects clm-1025, approves clm-1014, presses Approve again from a stale page
+  (refused), and shows clm-1023's history, replay and trace.
+- The explainer's gate scene now shows the UI's own HTML and CSS for clm-1025, before and
+  after Reject, instead of a drawing.
+
+Both run on an in-memory copy of the final eval's runs, cut back to the gate. Deciding in the
+videos writes nothing to Postgres and appends nothing to the committed trace files.
+
+Making the video found a bug from step 11. The success banner came from `?done=` in the link
+alone, so a typed link like `?done=approved` showed "Approved and written to the claims
+system" on a claim nobody had decided. Now the banner shows only when the claim's state
+agrees, with a test that fails without the fix.

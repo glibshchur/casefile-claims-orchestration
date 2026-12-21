@@ -490,3 +490,13 @@ def test_the_jaeger_link_appears_only_when_given_an_address(tmp_path, traced):
     )
     view = trace_view(traced / f"{run_id}.jsonl", ())
     assert f'href="http://localhost:16686/trace/{view.trace_id}"' in page
+
+
+def test_a_typed_done_link_cannot_claim_a_decision_that_never_happened(gate):
+    store, claims, app, run_id, seen = gate
+    for done in ("approved", "rejected", "settled"):
+        page = app.get(f"/claims/{run_id}?done={done}").text
+        assert 'class="banner ok"' not in page  # nobody has decided yet
+    decision(app, run_id, seen, "reject")
+    assert "Rejected. Nothing was written" in app.get(f"/claims/{run_id}?done=rejected").text
+    assert 'class="banner ok"' not in app.get(f"/claims/{run_id}?done=approved").text

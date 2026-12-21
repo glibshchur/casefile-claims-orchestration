@@ -35,6 +35,7 @@ from jinja2 import Environment, FileSystemLoader
 from pydantic import ValidationError
 
 from casefile.agents import RecordsSource
+from casefile.contracts import ClaimState
 from casefile.model import ReplayMismatch
 from casefile.runs import REFUSALS, decide_and_settle, replay_run, settle_run
 from casefile.store import SnapshotStore, UnknownRun
@@ -48,6 +49,21 @@ DONE = {
     "rejected": "Rejected. Nothing was written to the claims system.",
     "settled": "Written to the claims system.",
 }
+
+
+def done_message(done: str | None, state: ClaimState) -> str | None:
+    """The success banner, only when the claim really is in that state.
+
+    ``?done=`` comes from the redirect after a decision, but anyone can type it into a link:
+    the banner must never say "approved and written" about a claim that wasn't.
+    """
+    decision, written = state.human_decision, state.settlement is not None
+    really = {
+        "approved": decision is not None and decision.approved and written,
+        "rejected": decision is not None and not decision.approved,
+        "settled": written,
+    }
+    return DONE[done] if done in DONE and really[done] else None
 
 
 def _templates() -> Jinja2Templates:
@@ -133,7 +149,8 @@ def create_app(
 
     @app.get("/claims/{run_id}", response_class=HTMLResponse)
     def claim(request: Request, run_id: str, done: str | None = None, seq: int | None = None):
-        return claim_page(request, run_id, seq=seq, done=DONE.get(done or ""))
+        view = view_or_404(run_id, seq)
+        return claim_page(request, run_id, seq=seq, done=done_message(done, view.state))
 
     @app.get("/claims/{run_id}/history", response_class=HTMLResponse)
     def run_history(request: Request, run_id: str, replay_from: int | None = None):
