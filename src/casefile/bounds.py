@@ -106,6 +106,9 @@ def violation(state: ClaimState) -> HaltReason | None:
 class Admission:
     max_output_tokens: int
     refused: HaltReason | None = None
+    # Set when a ceiling cut the cap below what was wanted: which one. An answer that then
+    # runs into the cap was cut short by the budget, and the halt should say so.
+    limited_by: HaltReason | None = None
 
 
 def admit(
@@ -121,11 +124,14 @@ def admit(
         else wanted_output_tokens
     )
     allowed = max(0, min(wanted_output_tokens, tokens_left, by_usd))
+    # Name whichever ceiling is the one that binds.
+    binding = HaltReason.TOKEN_BUDGET if tokens_left <= by_usd else HaltReason.USD_BUDGET
     if allowed < MIN_USEFUL_OUTPUT_TOKENS:
-        # Name whichever ceiling is the one that binds.
-        reason = HaltReason.TOKEN_BUDGET if tokens_left <= by_usd else HaltReason.USD_BUDGET
-        return Admission(max_output_tokens=0, refused=reason)
-    return Admission(max_output_tokens=allowed)
+        return Admission(max_output_tokens=0, refused=binding)
+    return Admission(
+        max_output_tokens=allowed,
+        limited_by=binding if allowed < wanted_output_tokens else None,
+    )
 
 
 def charge(state: ClaimState, *, price: Price, input_tokens: int, output_tokens: int) -> ClaimState:

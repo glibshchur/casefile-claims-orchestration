@@ -1,0 +1,84 @@
+The human gate on two claims from the final run (results/2026-12-21-gemini-reviewer-reasons-medium-2.json), 2026-12-21.
+
+clm-1025 is the final run's one wrong payment: the repair estimate is dated a week before
+the claimed loss, and no worker noticed. The adjuster opens the file, sees it, and rejects.
+
+$ uv run python -m casefile.runs review clm-1025-e9cdf2cd
+clm-1025: awaiting_human, 8 steps, $0.0086, snapshot 8
+
+Recommendation: PAY $3,100.00
+  The policy is active, collision coverage applies, and there are no disqualifying inconsistencies or missing documents. Frequent claims alone do not stop a payment. The payout is the maximum payable computed by code after the deductible.
+  evidence: doc-1025-fnol, doc-1025-estimate, rec-pol-45512
+Findings:
+  [warning] frequent_claims: There are 3 prior claims on the policy within the 24 months preceding the loss date.
+      evidence: rec-clm-0581, rec-clm-0714, rec-clm-0866
+Reviewer: approved after 0 send-back(s)
+
+$ uv run python -m casefile.runs decide clm-1025-e9cdf2cd --seen 8 --approver adj-mlopez --reject --note Estimate dated 10/02, before the 10/09 loss. With 3 prior claims: refer to SIU.
+clm-1025: completed, 8 steps, $0.0086, snapshot 9
+
+Recommendation: PAY $3,100.00
+  The policy is active, collision coverage applies, and there are no disqualifying inconsistencies or missing documents. Frequent claims alone do not stop a payment. The payout is the maximum payable computed by code after the deductible.
+  evidence: doc-1025-fnol, doc-1025-estimate, rec-pol-45512
+Findings:
+  [warning] frequent_claims: There are 3 prior claims on the policy within the 24 months preceding the loss date.
+      evidence: rec-clm-0581, rec-clm-0714, rec-clm-0866
+Reviewer: approved after 0 send-back(s)
+Decision: REJECTED by adj-mlopez at 2026-12-21 16:00 UTC
+  note: Estimate dated 10/02, before the 10/09 loss. With 3 prior claims: refer to SIU.
+
+$ uv run python -m casefile.runs settle clm-1025-e9cdf2cd
+refused: clm-1025 was rejected by adj-mlopez
+
+$ uv run python -m casefile.runs review clm-1025-e9cdf2cd
+clm-1025: completed, 8 steps, $0.0086, snapshot 9
+
+Recommendation: PAY $3,100.00
+  The policy is active, collision coverage applies, and there are no disqualifying inconsistencies or missing documents. Frequent claims alone do not stop a payment. The payout is the maximum payable computed by code after the deductible.
+  evidence: doc-1025-fnol, doc-1025-estimate, rec-pol-45512
+Findings:
+  [warning] frequent_claims: There are 3 prior claims on the policy within the 24 months preceding the loss date.
+      evidence: rec-clm-0581, rec-clm-0714, rec-clm-0866
+Reviewer: approved after 0 send-back(s)
+Decision: REJECTED by adj-mlopez at 2026-12-21 16:00 UTC
+  note: Estimate dated 10/02, before the 10/09 loss. With 3 prior claims: refer to SIU.
+
+clm-1014 (estimate plus supplement) is approved and written to the claims system once.
+Settling before any decision is refused; settling twice gives the same receipt.
+
+$ uv run python -m casefile.runs settle clm-1014-505678cb
+refused: clm-1014 has no human decision (status awaiting_human)
+
+$ uv run python -m casefile.runs decide clm-1014-505678cb --seen 8 --approver adj-mlopez --approve
+clm-1014: completed, 8 steps, $0.0046, snapshot 10
+
+Recommendation: PAY $3,480.00
+  The policy was active on the date of loss, collision coverage is in place, and there are no issues such as missing documents, date inconsistencies, vehicle mismatches, or excessive prior claims. The repair estimate total of $3,980.00 minus the $500.00 deductible yields a maximum payable amount of $3,480.00 (348,000 cents), which is within the policy limit.
+  evidence: rec-pol-33950, doc-1014-fnol, doc-1014-estimate, doc-1014-supplement
+Findings: none
+Reviewer: approved after 0 send-back(s)
+Decision: APPROVED by adj-mlopez at 2026-12-21 16:00 UTC
+Written to the claims system: cs-bc77f0bfe6fe
+
+$ uv run python -m casefile.runs settle clm-1014-505678cb
+clm-1014: completed, 8 steps, $0.0046, snapshot 10
+
+Recommendation: PAY $3,480.00
+  The policy was active on the date of loss, collision coverage is in place, and there are no issues such as missing documents, date inconsistencies, vehicle mismatches, or excessive prior claims. The repair estimate total of $3,980.00 minus the $500.00 deductible yields a maximum payable amount of $3,480.00 (348,000 cents), which is within the policy limit.
+  evidence: rec-pol-33950, doc-1014-fnol, doc-1014-estimate, doc-1014-supplement
+Findings: none
+Reviewer: approved after 0 send-back(s)
+Decision: APPROVED by adj-mlopez at 2026-12-21 16:00 UTC
+Written to the claims system: cs-bc77f0bfe6fe
+
+$ uv run python -m casefile.runs settle clm-1014-505678cb
+clm-1014: completed, 8 steps, $0.0046, snapshot 10
+
+Recommendation: PAY $3,480.00
+  The policy was active on the date of loss, collision coverage is in place, and there are no issues such as missing documents, date inconsistencies, vehicle mismatches, or excessive prior claims. The repair estimate total of $3,980.00 minus the $500.00 deductible yields a maximum payable amount of $3,480.00 (348,000 cents), which is within the policy limit.
+  evidence: rec-pol-33950, doc-1014-fnol, doc-1014-estimate, doc-1014-supplement
+Findings: none
+Reviewer: approved after 0 send-back(s)
+Decision: APPROVED by adj-mlopez at 2026-12-21 16:00 UTC
+Written to the claims system: cs-bc77f0bfe6fe
+

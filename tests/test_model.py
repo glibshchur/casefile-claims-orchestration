@@ -444,3 +444,23 @@ def test_gemini_reasons_only_on_the_nodes_it_was_told_to():
     assert sent["config"].thinking_config is None
     client.generate(ModelRequest("reviewer", SYSTEM, PROMPT, {}), 4_096)
     assert sent["config"].thinking_config.thinking_level.value == "LOW"
+
+
+def test_an_answer_cut_off_at_a_cap_the_budget_shrank_is_a_budget_halt():
+    # The same too-long answer, but now the cap is small because the money ran low, not
+    # because the caller asked for a small one. The halt names the dollar ceiling.
+    long = "x" * 4_000  # about 1,000 tokens; the cut happens before any parsing
+    tight = new_state().evolve(limits=BudgetLimits(max_usd=0.0015))  # room for about 370
+    answer = ask_extraction(tight, ScriptedClient([long]))
+    assert MIN_USEFUL_OUTPUT_TOKENS <= answer.reply.output_tokens < 2_048
+    assert answer.reply.finish is Finish.MAX_TOKENS
+    assert answer.state.halt_reason is HaltReason.USD_BUDGET
+    assert answer.state.usage.usd <= 0.0015
+
+
+def test_a_budget_halt_from_a_shrunk_cap_names_the_token_ceiling_when_that_binds():
+    long = "x" * 4_000
+    tight = new_state().evolve(limits=BudgetLimits(max_tokens=400))
+    answer = ask_extraction(tight, ScriptedClient([long]))
+    assert answer.reply.finish is Finish.MAX_TOKENS
+    assert answer.state.halt_reason is HaltReason.TOKEN_BUDGET

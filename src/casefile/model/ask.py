@@ -22,7 +22,7 @@ from opentelemetry import trace
 from opentelemetry.trace import StatusCode
 from pydantic import ValidationError
 
-from casefile.bounds import call_within_budget, halt
+from casefile.bounds import admit, call_within_budget, halt
 from casefile.contracts import ClaimState, HaltReason
 from casefile.contracts.base import Contract
 from casefile.model.client import (
@@ -91,6 +91,7 @@ def _ask[T: Contract](
         node=node, system=system, prompt=prompt, schema=output_type.model_json_schema()
     )
     input_tokens = client.count_input_tokens(request)
+    before = state
     # A node allowed to reason gets room for it, in the cap and in the budget reservation.
     if level := client.reasoning.get(node):
         trace.get_current_span().set_attribute("casefile.reasoning", level)
@@ -114,7 +115,17 @@ def _ask[T: Contract](
 
     if reply.finish is not Finish.STOP:
         error = f"incomplete answer: finish={reply.finish}"
-        return Answer(halt(state, HaltReason.INVALID_OUTPUT), None, reply, error)
+        reason = HaltReason.INVALID_OUTPUT
+        if reply.finish is Finish.MAX_TOKENS:
+            # Cut off at a cap the budget had shrunk: the budget stopped it, not the model.
+            admission = admit(
+                before,
+                price=client.price,
+                input_tokens=input_tokens,
+                wanted_output_tokens=wanted_output_tokens,
+            )
+            reason = admission.limited_by or reason
+        return Answer(halt(state, reason), None, reply, error)
     try:
         value = output_type.model_validate_json(reply.text)
     except ValidationError as exc:

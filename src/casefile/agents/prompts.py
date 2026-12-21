@@ -9,7 +9,10 @@ to the eval cases: the cases test whether the system applies the policy, so the 
 has to be stated somewhere, exactly as a new adjuster would be given it. When the eval grew to
 30 cases the rules were rewritten in terms of finding codes, and two rules were added that a
 case could not be answered without (a theft needs a police report; where a benchmark comes
-from). Hints that would only help pass a trap case were left out on purpose.
+from). Hints that would only help pass a trap case were left out on purpose. After five runs
+the missing-document rule was narrowed from "any document another document says exists" to
+documents said to be attached: the broad version tripped two claims that mention a document
+in passing (clm-1001, clm-1009).
 """
 
 from __future__ import annotations
@@ -36,7 +39,8 @@ Finding codes. Report every problem the evidence supports, each with the ids tha
 - date_inconsistency: the documents disagree about when the loss happened.
 - vehicle_mismatch: the documents describe different vehicles (VIN, year, make or model).
 - missing_document: a document needed to settle the claim is not in the file. Needed: the
-  repair estimate; a police report for a theft; any document another document says exists.
+  repair estimate; a police report for a theft; a document another document says is attached
+  or enclosed.
 
 Recommendation. Take the first rule that applies:
 1. deny: policy_not_in_force or not_covered.
@@ -68,7 +72,8 @@ Rules:
   repair estimate in the file, use an empty list and null, and list repair_estimate in
   missing_documents.
 - missing_documents: only kinds the claim cannot be settled without (a repair estimate; a
-  police report for a theft), or that another document says exist but are not in the file.
+  police report for a theft), or that another document says are attached but are not in the
+  file.
 """
 
 INVESTIGATOR_SYSTEM = f"""\

@@ -1,7 +1,7 @@
 SYSTEM ?= null
 LOCAL_DB = postgresql://casefile:casefile@localhost:5433/casefile
 
-.PHONY: help install test test-db live lint fmt schemas eval db db-down runs jaeger traces
+.PHONY: help install test test-db live lint fmt schemas eval db db-down runs jaeger traces chart
 
 help:
 	@echo "make install   create the venv and install everything (uv sync)"
@@ -9,6 +9,7 @@ help:
 	@echo "make db        start Postgres in Docker (port 5433); make db-down stops it"
 	@echo "make test-db   the full suite, store tests included, against that Postgres"
 	@echo "make runs      list stored runs; replay with: uv run python -m casefile.runs replay <run>"
+	@echo "make chart     redraw docs/images/cost-per-claim.png from the final results"
 	@echo "make jaeger    start the Jaeger trace viewer (http://localhost:16686)"
 	@echo "make traces    check every run in a results file against its trace: make traces RESULTS=..."
 	@echo "make live      check the real Gemini API (needs GEMINI_API_KEY in .env)"
@@ -41,7 +42,7 @@ schemas:
 	uv run python -m casefile.contracts.export
 
 eval:
-	uv run python -m casefile.eval.run --system $(SYSTEM)
+	uv run python -m casefile.eval.run --system $(SYSTEM) $(if $(MAX_USD),--max-usd $(MAX_USD))
 
 db:
 	docker compose up -d --wait
@@ -57,3 +58,6 @@ traces:
 
 runs:
 	uv run python -m casefile.runs list
+
+chart:
+	uv run python -m casefile.eval.chart results/2026-12-21-gemini-reviewer-reasons-medium-2.json results/2026-12-21-gemini-reviewer-reasons-medium-ceiling-0.003-2.json docs/images/cost-per-claim.png

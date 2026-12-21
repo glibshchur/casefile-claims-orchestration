@@ -226,3 +226,19 @@ def test_compare_recomputes_from_the_grades(tmp_path):
     r = row(path)
     assert (r["passed"], r["cases"], r["wrong_payments"], r["halted"]) == (0, 30, 0, 0)
     assert "| r.json | `null` | 0 / 30 | 0 |" in render([r])
+
+
+def test_the_cost_chart_draws_and_refuses_a_run_that_broke_its_ceiling(tmp_path):
+    from casefile.eval.chart import draw
+
+    result = evaluate("null", CASES)
+    run, capped = tmp_path / "run.json", tmp_path / "capped.json"
+    run.write_text(json.dumps(result))
+    capped.write_text(json.dumps({**result, "max_usd": 0.003}))
+    draw(run, capped, tmp_path / "chart.png")
+    assert (tmp_path / "chart.png").stat().st_size > 10_000
+
+    result["scores"][0]["usd"] = 0.0031  # one claim over a $0.003 ceiling
+    capped.write_text(json.dumps({**result, "max_usd": 0.003}))
+    with pytest.raises(SystemExit, match="over the ceiling"):
+        draw(run, capped, tmp_path / "chart2.png")

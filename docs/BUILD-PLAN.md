@@ -17,7 +17,7 @@ the termination conditions are written and tested before any agent makes a model
 | 6 | State store | Postgres in Docker, a snapshot per step keyed by claim and step | Makes resume and replay real: a run is a sequence of stored states, not process memory. | done |
 | 7 | Human gate | Hard interrupt before any payout recommendation or claims-system write | Blocking, not advisory. The graph cannot reach a payout without a recorded approval. | done |
 | 8 | Tracing | OpenTelemetry span per node; node path exported per run | The ship gate wants the exact path of every run, read from the trace, not from logs. | done |
-| 9 | Ship gate | 30 claims run and recorded, one replay, cost chart, single-prompt baseline, README and TRADEOFF | The numbers and the recommendation are what a reviewer actually reads. | 30 cases written |
+| 9 | Ship gate | 30 claims run and recorded, one replay, cost chart, single-prompt baseline, README and TRADEOFF | The numbers and the recommendation are what a reviewer actually reads. | done |
 
 ## Decisions
 
@@ -486,3 +486,41 @@ What the runs show:
 
 Spend for part 2, from the results files: $0.50 for the five runs and the baseline, plus about
 $0.01 of probes. About $0.65 for the whole project so far, live tests included.
+
+**The missing-document rule was narrowed (step 9, part 3).** "Any document another document
+says exists" became "a document another document says is attached or enclosed". A first
+version added examples taken from the two claims the old rule tripped (an exchange form, a
+report to building security). Those were removed before any run: they would have been hints
+aimed at the test. clm-1009 keeps its earlier fix, which is harmless under either wording.
+
+**An answer cut off by a budget-shrunk cap is a budget halt (step 9, part 3).** Found on real
+calls with the ceiling cut to $0.003. When money runs low, the admission check shrinks the
+answer's cap; an answer that then runs into the cap is cut off and refused. It had been
+labelled `invalid_output`, which blames the model. Now the admission records which ceiling
+cut the cap (dollars or tokens), and an answer cut off at that cap halts with that reason. An
+answer cut off at the full cap is still `invalid_output`. Two tests cover the two ceilings;
+switching the fix off fails both. The run with the old labels is kept
+([results](../results/2026-12-21-gemini-reviewer-reasons-medium-ceiling-0.003.json)): 25
+budget halts and 5 mislabelled. The rerun has all 30 as budget halts.
+
+**The final run (step 9, part 3).** Reviewer reasoning at medium, the narrowed rule, all 30
+claims: [29 of 30](../results/2026-12-21-gemini-reviewer-reasons-medium-2.json), every claim
+at the human gate, no halts, $0.0049 per claim on average, $0.0098 at most. The run took a
+median of 4.9 s per claim (9.1 s at most, from the traces).
+- **The send-back:** clm-1023. The investigator denied correctly but left out frequent claims.
+  The reviewer named the missing finding, the investigator added it, and the run ended at the
+  gate in 12 steps.
+- **The miss:** clm-1025 again, the estimate dated before the loss. The reviewer caught it in
+  the previous medium run and missed it in this one: once in two tries. It reached the human
+  as "pay $3,100", and [the gate walkthrough](../results/gate/2026-12-21-final.txt) shows an
+  adjuster rejecting it. That's the gate doing its job, but it's also the claim a tired
+  adjuster might approve. It's the first thing to fix (see TRADEOFF.md).
+
+The ship-gate evidence for this run:
+- All 30 traces rebuild their graded paths.
+- All 30 runs replay from their first snapshot to an identical final state, at no model cost,
+  and the send-back claim also replays from two midpoints
+  ([transcript](../results/replays/2026-12-21-final.txt)).
+- The [cost chart](images/cost-per-claim.png) shows the run under its $0.05 ceiling, and the
+  same claims under a $0.003 ceiling: the highest spend was $0.00295, and all 30 stopped on
+  the dollar budget. The chart refuses to draw if any claim went over.

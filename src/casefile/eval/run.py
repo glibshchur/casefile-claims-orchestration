@@ -31,7 +31,7 @@ from datetime import date
 from pathlib import Path
 
 from casefile.agents import InMemoryRecords
-from casefile.contracts import ClaimState
+from casefile.contracts import BudgetLimits, ClaimState
 from casefile.env import load_env
 from casefile.eval.cases import DEFAULT_DIR, Case, load_cases
 from casefile.eval.scoring import render_markdown, score, summarize
@@ -51,6 +51,7 @@ class GeminiSystem:
 
     def __init__(self, reasoning: dict[str, str] | None = None) -> None:
         self.reasoning = reasoning or {}
+        self.limits = BudgetLimits()  # --max-usd lowers the dollar ceiling for every claim
         self.run_ids: dict[str, str] = {}
         self._client = None
         self._store = None
@@ -64,7 +65,7 @@ class GeminiSystem:
             self._client = GeminiClient(reasoning=self.reasoning)
             self._store = PostgresStore.from_env() or MemoryStore()
         run_id, final = start_run(
-            ClaimState(claim_id=case.case_id, packet=case.packet),
+            ClaimState(claim_id=case.case_id, packet=case.packet, limits=self.limits),
             client=self._client,
             records=InMemoryRecords([case.policy], case.prior_claims),
             store=self._store,
@@ -126,6 +127,7 @@ def evaluate(system_name: str, cases: list[Case]) -> dict:
         "markdown": render_markdown(system_name, summary, scores),
         "runs": {c.case_id: run_ids[c.case_id] for c in cases if c.case_id in run_ids},
         "reasoning": getattr(system, "reasoning", {}),
+        "max_usd": getattr(getattr(system, "limits", None), "max_usd", None),
     }
 
 
@@ -134,7 +136,15 @@ def main() -> None:
     parser.add_argument("--system", choices=sorted(SYSTEMS), default="null")
     parser.add_argument("--cases", type=Path, default=DEFAULT_DIR)
     parser.add_argument("--out", type=Path, default=RESULTS_DIR)
+    parser.add_argument(
+        "--max-usd", type=float, help="dollar ceiling per claim (graph systems only)"
+    )
     args = parser.parse_args()
+    if args.max_usd is not None:
+        system = SYSTEMS[args.system]
+        if not isinstance(system, GeminiSystem):
+            parser.error("--max-usd applies to the graph systems only")
+        system.limits = BudgetLimits(max_usd=args.max_usd)
     load_env(RESULTS_DIR.parent / ".env")
     if args.system != "null":
         from casefile.tracing import configure
@@ -145,10 +155,11 @@ def main() -> None:
     result = evaluate(args.system, load_cases(args.cases))
     args.out.mkdir(parents=True, exist_ok=True)
     # Never overwrite an earlier result from the same day: bad runs stay on record too.
-    path = args.out / f"{result['date']}-{args.system}.json"
+    name = args.system + (f"-ceiling-{args.max_usd}" if args.max_usd is not None else "")
+    path = args.out / f"{result['date']}-{name}.json"
     n = 2
     while path.exists():
-        path = args.out / f"{result['date']}-{args.system}-{n}.json"
+        path = args.out / f"{result['date']}-{name}-{n}.json"
         n += 1
     path.write_text(json.dumps(result, indent=2) + "\n")
     print(result["markdown"])

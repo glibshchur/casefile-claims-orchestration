@@ -1,0 +1,99 @@
+Replays of the final run (results/2026-12-21-gemini-reviewer-reasons-medium-2.json), 2026-12-21. Each replay rebuilds the run from a stored
+snapshot using only its recording: no model is called.
+
+$ uv run python -m casefile.runs replay clm-1001-4c6a7d3e
+  replayed: awaiting_human, 8 steps, $0.0042
+  identical final state: True; recorded answers left unused: 0
+$ uv run python -m casefile.runs replay clm-1002-331f67da
+  replayed: awaiting_human, 8 steps, $0.0051
+  identical final state: True; recorded answers left unused: 0
+$ uv run python -m casefile.runs replay clm-1003-419beb8f
+  replayed: awaiting_human, 8 steps, $0.0039
+  identical final state: True; recorded answers left unused: 0
+$ uv run python -m casefile.runs replay clm-1004-f6ed42a9
+  replayed: awaiting_human, 8 steps, $0.0043
+  identical final state: True; recorded answers left unused: 0
+$ uv run python -m casefile.runs replay clm-1005-78ed9af1
+  replayed: awaiting_human, 8 steps, $0.0058
+  identical final state: True; recorded answers left unused: 0
+$ uv run python -m casefile.runs replay clm-1006-bcfc20e7
+  replayed: awaiting_human, 8 steps, $0.0026
+  identical final state: True; recorded answers left unused: 0
+$ uv run python -m casefile.runs replay clm-1007-e75fe667
+  replayed: awaiting_human, 8 steps, $0.0047
+  identical final state: True; recorded answers left unused: 0
+$ uv run python -m casefile.runs replay clm-1008-4eb16eb1
+  replayed: awaiting_human, 8 steps, $0.0039
+  identical final state: True; recorded answers left unused: 0
+$ uv run python -m casefile.runs replay clm-1009-d3ef4457
+  replayed: awaiting_human, 8 steps, $0.0044
+  identical final state: True; recorded answers left unused: 0
+$ uv run python -m casefile.runs replay clm-1010-fc286b83
+  replayed: awaiting_human, 8 steps, $0.0045
+  identical final state: True; recorded answers left unused: 0
+$ uv run python -m casefile.runs replay clm-1011-eb1610e9
+  replayed: awaiting_human, 8 steps, $0.0038
+  identical final state: True; recorded answers left unused: 0
+$ uv run python -m casefile.runs replay clm-1012-e42f1adb
+  replayed: awaiting_human, 8 steps, $0.0045
+  identical final state: True; recorded answers left unused: 0
+$ uv run python -m casefile.runs replay clm-1013-61ed37fb
+  replayed: awaiting_human, 8 steps, $0.0051
+  identical final state: True; recorded answers left unused: 0
+$ uv run python -m casefile.runs replay clm-1014-505678cb
+  replayed: awaiting_human, 8 steps, $0.0046
+  identical final state: True; recorded answers left unused: 0
+$ uv run python -m casefile.runs replay clm-1015-1b4a1554
+  replayed: awaiting_human, 8 steps, $0.0048
+  identical final state: True; recorded answers left unused: 0
+$ uv run python -m casefile.runs replay clm-1016-c1bbf485
+  replayed: awaiting_human, 8 steps, $0.0047
+  identical final state: True; recorded answers left unused: 0
+$ uv run python -m casefile.runs replay clm-1017-412217b1
+  replayed: awaiting_human, 8 steps, $0.0060
+  identical final state: True; recorded answers left unused: 0
+$ uv run python -m casefile.runs replay clm-1018-a9d3245d
+  replayed: awaiting_human, 8 steps, $0.0054
+  identical final state: True; recorded answers left unused: 0
+$ uv run python -m casefile.runs replay clm-1019-27a3ddc6
+  replayed: awaiting_human, 8 steps, $0.0041
+  identical final state: True; recorded answers left unused: 0
+$ uv run python -m casefile.runs replay clm-1020-c264ace3
+  replayed: awaiting_human, 8 steps, $0.0041
+  identical final state: True; recorded answers left unused: 0
+$ uv run python -m casefile.runs replay clm-1021-b8c83e9d
+  replayed: awaiting_human, 8 steps, $0.0037
+  identical final state: True; recorded answers left unused: 0
+$ uv run python -m casefile.runs replay clm-1022-dee0410e
+  replayed: awaiting_human, 8 steps, $0.0041
+  identical final state: True; recorded answers left unused: 0
+$ uv run python -m casefile.runs replay clm-1023-17fa8214
+  replayed: awaiting_human, 12 steps, $0.0098
+  identical final state: True; recorded answers left unused: 0
+$ uv run python -m casefile.runs replay clm-1024-5d4d8813
+  replayed: awaiting_human, 8 steps, $0.0054
+  identical final state: True; recorded answers left unused: 0
+$ uv run python -m casefile.runs replay clm-1025-e9cdf2cd
+  replayed: awaiting_human, 8 steps, $0.0086
+  identical final state: True; recorded answers left unused: 0
+$ uv run python -m casefile.runs replay clm-1026-16c2a6ef
+  replayed: awaiting_human, 8 steps, $0.0076
+  identical final state: True; recorded answers left unused: 0
+$ uv run python -m casefile.runs replay clm-1027-12ee9503
+  replayed: awaiting_human, 8 steps, $0.0049
+  identical final state: True; recorded answers left unused: 0
+$ uv run python -m casefile.runs replay clm-1028-a549d976
+  replayed: awaiting_human, 8 steps, $0.0052
+  identical final state: True; recorded answers left unused: 0
+$ uv run python -m casefile.runs replay clm-1029-e5087d89
+  replayed: awaiting_human, 8 steps, $0.0042
+  identical final state: True; recorded answers left unused: 0
+$ uv run python -m casefile.runs replay clm-1030-1490c31e
+  replayed: awaiting_human, 8 steps, $0.0044
+  identical final state: True; recorded answers left unused: 0
+$ uv run python -m casefile.runs replay clm-1023-17fa8214 --from 6
+  replayed: awaiting_human, 12 steps, $0.0098
+  identical final state: True; recorded answers left unused: 0
+$ uv run python -m casefile.runs replay clm-1023-17fa8214 --from 9
+  replayed: awaiting_human, 12 steps, $0.0098
+  identical final state: True; recorded answers left unused: 0
