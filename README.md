@@ -98,7 +98,7 @@ make jaeger                # optional trace viewer at http://localhost:16686
 ## How it works
 
 ```mermaid
-flowchart LR
+flowchart TD
     D["Claim documents"] --> E["Extractor<br/>documents to facts"]
     E --> C["Code<br/>coverage, limits, payout,<br/>prior claims, dates"]
     C --> I["Investigator<br/>findings and a recommendation"]
