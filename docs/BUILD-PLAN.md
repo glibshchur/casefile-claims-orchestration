@@ -12,7 +12,7 @@ the termination conditions are written and tested before any agent makes a model
 | 1 | Contracts | Typed claim state and handoff schemas (Pydantic, exported as JSON Schema) | Every other piece reads or writes this object. Changing it late means rewriting every agent. | done |
 | 2 | Eval first | Seed claim packets, the expected outcome per claim, a scorer for run records | If the outcome can't be scored, it can't be claimed. The scorer exists before the thing it scores. | done |
 | 3 | Bounds | Token and dollar budget, max step count, reviewer loop guard, cost meter | Tested against a deliberately looping fake, with no model involved. The ceiling is code, not hope. | done |
-| 4 | Model client | One interface: a Gemini adapter, a scripted fake, a recorder for replay | Tests and CI run with no key. Replay needs recorded model outputs, since models are not deterministic. | |
+| 4 | Model client | One interface: a Gemini adapter, a scripted fake, a recorder for replay | Tests and CI run with no key. Replay needs recorded model outputs, since models are not deterministic. | done |
 | 5 | Agents and graph | Supervisor, extractor, investigator, reviewer in LangGraph, guards on the edges | Agents arrive only now, inside limits that already exist and are already tested. | |
 | 6 | State store | Postgres in Docker, a snapshot per step keyed by claim and step | Makes resume and replay real: a run is a sequence of stored states, not process memory. | |
 | 7 | Human gate | Hard interrupt before any payout recommendation or claims-system write | Blocking, not advisory. The graph cannot reach a payout without a recorded approval. | |
@@ -63,9 +63,12 @@ the enum grows in a reviewed commit, rather than the model writing free text.
 **Integer cents for money owed; float USD for model cost (step 1).** A payout must add up to the
 cent; a cost estimate is a measurement.
 
-**Known risk for step 4:** the exported schemas use `$ref` and `anyOf` (for nullable fields).
-Check which JSON Schema features Gemini's structured output accepts before relying on them as
-the response schema; flatten in the adapter if needed, never in the contracts.
+**Schemas go to Gemini unchanged (risk from step 1, resolved in step 4).** The exported
+schemas use `$ref` and `anyOf` (for nullable fields). Probed on 2026-12-21: Gemini accepts all
+three handoff schemas as they are, and its answers parse into the contracts. It doesn't enforce
+every constraint (string lengths, for one), which costs nothing because every answer is checked
+against the real contract anyway. `make live` re-checks this, so a change on Google's side
+shows up as a failing test.
 
 **Synthetic claim packets.** No public auto-claims corpus exists. That is acceptable here because
 the claim being proved is orchestration (bounded, observable, replayable), not extraction
@@ -122,3 +125,37 @@ build an over-long run.
 complaints, invent new ones, overspend, and ignore the output cap; plus 300 random runs with
 random limits and costs, each of which must stop within every limit. Each guard was switched
 off once to confirm the tests fail without it (99 to 153 failures each).
+
+**`gemini-3.5-flash-lite` by default, picked on cost (step 4).** $0.30 / $2.50 per million
+tokens. One real extraction cost about $0.0014, so a full claim should land far under the
+$0.05 ceiling. Given up: `gemini-3.8-flash`, a stronger model at five times the price from
+2027-01-01, which would put a claim with two send-backs close to the ceiling. Would change if
+the step 9 eval shows the cheaper model missing findings the stronger one catches.
+
+**Prices live in code, and an unknown model is refused (step 4).** The budget is only as good
+as the price it multiplies by. Where a price rises on 2027-01-01, the higher one is used:
+overestimating cost makes the ceiling stricter, never looser. A model with no price can't be
+budgeted, so the client refuses to start.
+
+**One door for every model call: `ask` (step 4).** Count the input, check the budget, cap the
+answer, charge the bill, check the answer. Agents can't skip a stage because there's no other
+way to reach a model. Only a complete answer that parses into the contract is accepted.
+Anything else (cut off at the cap, blocked, wrong shape) stops the claim with
+`invalid_output`. Given up: automatic retries. At temperature 0 a retry mostly buys the same
+answer at full price, and a stopped claim goes to a person. Would change if the step 9 runs
+show retries rescuing claims often enough to pay for themselves.
+
+**The token count may overestimate, never under (step 4).** Gemini's count came out exactly one
+token under its bill on every probe (its count API won't take the system instruction
+separately). So the adapter adds 8 tokens, and the live test asserts the count is never below
+the bill.
+
+**Replay is strict (step 4).** Each recorded answer is tied to its exact request and to the
+output cap it was given. A replayed run that asks anything different, in a different order or
+with a different budget left fails with `ReplayMismatch`, rather than being served the closest
+answer. A lenient replay would let the step 6 replay test pass on a run that had in fact
+diverged. Recordings are JSON Lines, so a reviewer can read what the model said.
+
+**Tests that cost money are opt-in (step 4).** `make test` and CI use the scripted fake and
+never need a key. `make live` checks the few things only the real API can answer, for well
+under a cent. Each check was switched off once to confirm a test fails without it.

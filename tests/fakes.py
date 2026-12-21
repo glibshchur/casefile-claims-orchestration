@@ -26,7 +26,7 @@ from casefile.supervisor import supervise
 
 Worker = Callable[[ClaimState], ClaimState]
 
-# Made-up price, round numbers. Real prices arrive with the model client in step 4.
+# Made-up price, round numbers. Real prices live in casefile.model.client.PRICES.
 PRICE = Price(input_per_mtok=1.0, output_per_mtok=4.0)
 
 

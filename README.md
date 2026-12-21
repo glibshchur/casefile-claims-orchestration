@@ -20,7 +20,9 @@ _Filled in at the ship gate._
 
 ```bash
 uv sync
-make test
+make test                  # no key, no network, no cost
+cp .env.example .env       # then add your GEMINI_API_KEY
+make live                  # checks the real Gemini API, well under one cent
 ```
 
 ## How it works

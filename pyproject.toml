@@ -7,8 +7,9 @@ requires-python = ">=3.12"
 license = { text = "MIT" }
 authors = [{ name = "Glib Shchur" }]
 # Dependencies arrive with the step that needs them, so the history shows why
-# each one is here. LangGraph, the Gemini SDK, Postgres and OpenTelemetry come later.
+# each one is here. LangGraph, Postgres and OpenTelemetry come later.
 dependencies = [
+    "google-genai>=2.25",
     "pydantic>=2.7",
     "pyyaml>=6.0.5",
 ]
@@ -28,6 +29,9 @@ packages = ["src/casefile"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Tests that call the real Gemini API are opt-in: `make live`. CI and `make test` never spend money.
+addopts = "-m 'not live'"
+markers = ["live: calls the real Gemini API (needs GEMINI_API_KEY, costs a fraction of a cent)"]
 
 [tool.ruff]
 line-length = 100
