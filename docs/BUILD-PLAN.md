@@ -765,3 +765,26 @@ all 639 others, including the six year-less readings of "11/06".
 
 This was found through held-out claim clm-2004, so the first held-out set is spent (see
 `evals/holdout-1/README.md`) and a second one is written after this commit.
+
+**Held-out set 2, three runs of every setup (2026-12-21).** The code at `442889e`, results
+tagged `v3`, about $0.41:
+
+| System | Claims | Runs | Passed per run | Wrong payments | Halted | Cost per claim, mean |
+|---|---|---|---|---|---|---|
+| `gemini` | held-out 2 (12) | 3 | 12, 12, 12 | 0 | 0 | $0.0037 |
+| `gemini-reviewer-reasons-medium` | held-out 2 (12) | 3 | 12, 12, 12 | 0 | 0 | $0.0052 |
+| `single-prompt` | held-out 2 (12) | 3 | 12, 12, 12 | 0 | 0 | $0.0025 |
+
+All 108 claims right, all 72 graph traces rebuild their path, and the reviewer approved all
+72 times, every time correctly. The date check set aside two invented estimate dates
+(clm-3003, clm-3008), both on or after the loss, so neither would have changed an outcome.
+
+What this does and doesn't show. It shows the system, as frozen, handles twelve claims
+written after the freeze without a miss. It doesn't separate the setups: a set every setup
+gets fully right can't say which is better, and the single prompt does as well as the graph
+here for half the cost. Set 2 is also likely easier than the main 30: its author had just
+seen which phrasings caused trouble and removed two ambiguities while writing. That's the
+limit both held-out READMEs name, and the reason a second author would make a better set.
+For telling the setups apart, the main set's three runs (step 17) remain the evidence: the
+graph never put a wrong payment in front of a person, and the single prompt did in four of
+six runs.
