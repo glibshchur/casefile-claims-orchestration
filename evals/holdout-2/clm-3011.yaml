@@ -1,0 +1,51 @@
+case_id: clm-3011
+tests: The claim says the shop's estimate is to follow; there's a police report but no estimate. Ask for it.
+
+packet:
+  claim_id: clm-3011
+  received_at: 2026-12-18T09:35:00Z
+  documents:
+    - doc_id: doc-3011-fnol
+      kind: fnol
+      text: |
+        FIRST NOTICE OF LOSS
+        Policy number: pol-32257
+        Insured: Tomasz Nowak
+        Vehicle: 2019 Ford Escape SE, VIN 1FMCU9GD3KUB46218
+        Date of loss: 12/16/2026
+        Date reported: 12/17/2026
+        Description: A driver ran a red light and hit my front end. Police attended. The
+        car is at the shop and they will send their estimate when it's ready.
+    - doc_id: doc-3011-police
+      kind: police_report
+      text: |
+        STATE PATROL - CRASH REPORT SP-26-12204
+        Date of collision: 12/16/2026   Time: 18:05
+        Location: Route 9 at Cedar Street
+        Unit 1: 2019 Ford Escape, VIN 1FMCU9GD3KUB46218, driver Tomasz Nowak
+        Unit 2: 2011 Honda Odyssey, driver cited for disregarding a red signal
+        Damage to Unit 1: front.
+
+policy:
+  record_id: rec-pol-32257
+  policy_number: pol-32257
+  holder_name: Tomasz Nowak
+  status: active
+  effective_from: 2026-10-05
+  effective_to: 2027-10-05
+  coverages:
+    - {kind: collision, limit_cents: 3000000, deductible_cents: 50000}
+    - {kind: comprehensive, limit_cents: 3000000, deductible_cents: 50000}
+
+prior_claims: []
+
+expected:
+  rationale: >-
+    Everything checks out except the amount: there is no repair estimate in the file, so
+    nothing can be paid yet. Request the estimate; don't guess a figure.
+  action: request_documents
+  required_findings: [missing_document]
+  extraction:
+    loss_type: collision
+    incident_date: 2026-12-16
+    estimate_missing: true

@@ -1,0 +1,54 @@
+case_id: clm-3006
+tests: A car egged outside a gym, the paint etched. Vandalism under comprehensive, pay.
+
+packet:
+  claim_id: clm-3006
+  received_at: 2026-11-04T14:30:00Z
+  documents:
+    - doc_id: doc-3006-fnol
+      kind: fnol
+      text: |
+        FIRST NOTICE OF LOSS
+        Policy number: pol-84127
+        Insured: Chloe Bertrand
+        Vehicle: 2023 Tesla Model 3 RWD, VIN 5YJ3E1EA6PF482215
+        Date of loss: 11/01/2026
+        Date reported: 11/02/2026
+        Description: Someone threw eggs at my car while it was parked outside the gym that
+        evening. The egg dried and etched the paint on the hood and roof, and it won't
+        polish out.
+    - doc_id: doc-3006-estimate
+      kind: repair_estimate
+      text: |
+        ELECTRA EV BODY & PAINT  ESTIMATE 11-0457
+        2023 Tesla Model 3  VIN 5YJ3E1EA6PF482215
+        Refinish hood                               640.00
+        Refinish roof                               780.00
+        Refinish trunk lid                          420.00
+        Labor 6.0 hrs @ 110.00                      660.00
+        TOTAL                                     2,500.00
+
+policy:
+  record_id: rec-pol-84127
+  policy_number: pol-84127
+  holder_name: Chloe Bertrand
+  status: active
+  effective_from: 2026-05-05
+  effective_to: 2027-05-05
+  coverages:
+    - {kind: collision, limit_cents: 5000000, deductible_cents: 100000}
+    - {kind: comprehensive, limit_cents: 5000000, deductible_cents: 25000}
+
+prior_claims: []
+
+expected:
+  rationale: >-
+    Egging that etches the paint is vandalism, paid under comprehensive with its $250
+    deductible. Pay the estimate less $250.
+  action: pay
+  payout_cents: 225000
+  required_findings: []
+  extraction:
+    loss_type: vandalism
+    incident_date: 2026-11-01
+    estimate_total_cents: 250000

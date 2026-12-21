@@ -1,0 +1,65 @@
+case_id: clm-3010
+tests: Frequent claims, and the police report records the insured's car as a different model. Refer.
+
+packet:
+  claim_id: clm-3010
+  received_at: 2026-11-30T15:50:00Z
+  documents:
+    - doc_id: doc-3010-fnol
+      kind: fnol
+      text: |
+        FIRST NOTICE OF LOSS
+        Policy number: pol-58174
+        Insured: Vanessa Kirby
+        Vehicle: 2021 Chevrolet Equinox LT, VIN 3GNAXKEV1ML329840
+        Date of loss: 11/26/2026
+        Date reported: 11/27/2026
+        Description: Hit from behind while waiting to turn left into the mall. Rear bumper
+        and liftgate damaged.
+    - doc_id: doc-3010-police
+      kind: police_report
+      text: |
+        CITY POLICE DEPARTMENT - CRASH REPORT 26-CR-4418
+        Date of collision: 11/26/2026   Time: 13:10
+        Location: Route 22 at Westfield Mall entrance
+        Unit 1: 2018 Chevrolet Traverse, VIN 1GNEVHKW8JJ140663, driver Vanessa Kirby
+        Unit 2: 2014 Nissan Sentra, driver cited for following too closely
+        Damage to Unit 1: rear.
+    - doc_id: doc-3010-estimate
+      kind: repair_estimate
+      text: |
+        WESTFIELD BODY CENTER  ESTIMATE 3921
+        2021 Chevrolet Equinox LT  VIN 3GNAXKEV1ML329840
+        Rear bumper cover                           540.00
+        Liftgate                                  1,240.00
+        Body labor 13.0 hrs @ 92.00               1,196.00
+        Paint & materials                           614.00
+        TOTAL                                     3,590.00
+
+policy:
+  record_id: rec-pol-58174
+  policy_number: pol-58174
+  holder_name: Vanessa Kirby
+  status: active
+  effective_from: 2026-03-25
+  effective_to: 2027-03-25
+  coverages:
+    - {kind: collision, limit_cents: 3000000, deductible_cents: 50000}
+    - {kind: comprehensive, limit_cents: 3000000, deductible_cents: 50000}
+
+prior_claims:
+  - {record_id: rec-clm-0641, policy_number: pol-58174, incident_date: 2025-01-16, loss_type: collision, paid_cents: 214000}
+  - {record_id: rec-clm-0772, policy_number: pol-58174, incident_date: 2025-08-30, loss_type: theft, paid_cents: 390000}
+  - {record_id: rec-clm-0858, policy_number: pol-58174, incident_date: 2026-04-14, loss_type: collision, paid_cents: 175000}
+
+expected:
+  rationale: >-
+    The police report lists the insured's car as a 2018 Traverse with another VIN; the
+    claim and the estimate describe a 2021 Equinox. With three prior claims in 24 months,
+    frequent claims plus a vehicle mismatch: refer to the SIU.
+  action: refer_to_siu
+  required_findings: [frequent_claims, vehicle_mismatch]
+  extraction:
+    loss_type: collision
+    incident_date: 2026-11-26
+    estimate_total_cents: 359000

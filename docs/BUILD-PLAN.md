@@ -675,7 +675,7 @@ and the decisions are untouched. All 2,019 snapshots in the local database open 
 model was asked different questions.
 
 **Twelve held-out claims (step 16).** Written after the prompts were frozen at `6f752d7`, in
-[`evals/holdout/`](../evals/holdout/), whose README holds the rule: no prompt changes because
+[`evals/holdout-1/`](../evals/holdout-1/) (since spent; see below), whose README holds the rule: no prompt changes because
 of their results, or the set is spent. Same mix as the first 30 (6 pay, 2 deny, 2 refer,
 2 request documents), new situations, and every answer key passes the same checks: payouts
 computed by the payout code, the rule order, and every finding code can decide from the

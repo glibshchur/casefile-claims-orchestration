@@ -1,0 +1,55 @@
+case_id: clm-3001
+tests: Hit by a neighbour reversing out of a driveway. Clean collision with a dated estimate, pay.
+
+packet:
+  claim_id: clm-3001
+  received_at: 2026-12-16T10:15:00Z
+  documents:
+    - doc_id: doc-3001-fnol
+      kind: fnol
+      text: |
+        FIRST NOTICE OF LOSS
+        Policy number: pol-73508
+        Insured: Ines Carvalho
+        Vehicle: 2021 Toyota Corolla LE, VIN 5YFEPMAE2MP217436
+        Date of loss: 12/12/2026
+        Date reported: 12/14/2026
+        Description: I was driving past when my neighbour reversed out of his driveway
+        into my passenger side. Both rear doors are dented. He gave me his insurance
+        details.
+    - doc_id: doc-3001-estimate
+      kind: repair_estimate
+      text: |
+        HARBOR VIEW COLLISION
+        Repair order RO 2026-0973      Date: 12/15/2026
+        2021 Toyota Corolla LE  VIN 5YFEPMAE2MP217436
+        Rear door RH                                820.00
+        Front door RH, repair                       260.00
+        Body labor 11.0 hrs @ 94.00               1,034.00
+        Paint & materials                           596.00
+        TOTAL                                     2,710.00
+
+policy:
+  record_id: rec-pol-73508
+  policy_number: pol-73508
+  holder_name: Ines Carvalho
+  status: active
+  effective_from: 2026-04-18
+  effective_to: 2027-04-18
+  coverages:
+    - {kind: collision, limit_cents: 3000000, deductible_cents: 50000}
+    - {kind: comprehensive, limit_cents: 3000000, deductible_cents: 50000}
+
+prior_claims: []
+
+expected:
+  rationale: >-
+    Active policy, a collision loss under the limit, the estimate dated after the loss, no
+    prior claims. Pay the estimate less the $500 collision deductible.
+  action: pay
+  payout_cents: 221000
+  required_findings: []
+  extraction:
+    loss_type: collision
+    incident_date: 2026-12-12
+    estimate_total_cents: 271000

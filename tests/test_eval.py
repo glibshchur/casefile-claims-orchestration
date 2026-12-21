@@ -32,11 +32,19 @@ from casefile.contracts import (
     Vehicle,
 )
 from casefile.contracts.records import coverage_kind_for
-from casefile.eval.cases import DEFAULT_DIR, HOLDOUT_DIR, Case, find_case, load_cases
+from casefile.eval.cases import (
+    DEFAULT_DIR,
+    HOLDOUT_DIR,
+    SPENT_HOLDOUT_DIR,
+    Case,
+    find_case,
+    load_cases,
+)
 from casefile.eval.run import evaluate, null_system
 from casefile.eval.scoring import score, summarize
 
 CASES = load_cases()
+SPENT = load_cases(SPENT_HOLDOUT_DIR)
 HOLDOUT = load_cases(HOLDOUT_DIR)
 BY_ID = {c.case_id: c for c in CASES}
 
@@ -100,9 +108,11 @@ def test_the_set_covers_every_action_finding_and_loss_type():
 
 def test_the_held_out_set_is_separate_and_findable():
     assert len(HOLDOUT) == 12
-    assert not {c.case_id for c in CASES} & {c.case_id for c in HOLDOUT}
+    ids = [c.case_id for c in CASES + SPENT + HOLDOUT]
+    assert len(ids) == len(set(ids)) == 54
     assert {c.expected.action for c in HOLDOUT} == set(Action)  # every action, held out too
-    assert find_case("clm-2008") == next(c for c in HOLDOUT if c.case_id == "clm-2008")
+    assert find_case("clm-2008") == next(c for c in SPENT if c.case_id == "clm-2008")
+    assert find_case("clm-3008") == next(c for c in HOLDOUT if c.case_id == "clm-3008")
     assert find_case("clm-1025") == BY_ID["clm-1025"]
 
 
@@ -119,12 +129,12 @@ def _action_from_findings(found: set[FindingCode]) -> Action:
     return Action.PAY
 
 
-@pytest.mark.parametrize("case", CASES + HOLDOUT, ids=lambda c: c.case_id)
+@pytest.mark.parametrize("case", CASES + SPENT + HOLDOUT, ids=lambda c: c.case_id)
 def test_each_answer_follows_the_rules_from_its_findings(case):
     assert case.expected.action is _action_from_findings(set(case.expected.required_findings))
 
 
-@pytest.mark.parametrize("case", CASES + HOLDOUT, ids=lambda c: c.case_id)
+@pytest.mark.parametrize("case", CASES + SPENT + HOLDOUT, ids=lambda c: c.case_id)
 def test_each_answer_agrees_with_what_code_can_compute(case):
     """Findings that code can decide from the records must be in the key exactly when true."""
     x, found = case.expected.extraction, set(case.expected.required_findings)
@@ -162,7 +172,7 @@ def test_answer_key_cannot_pay_on_a_lapsed_policy():
 # --- the two anchors -------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("case", CASES + HOLDOUT, ids=lambda c: c.case_id)
+@pytest.mark.parametrize("case", CASES + SPENT + HOLDOUT, ids=lambda c: c.case_id)
 def test_a_perfect_run_passes(case):
     # Also proves each answer key is reachable: the oracle's state obeys every state rule.
     s = score(case, oracle_state(case))
@@ -260,7 +270,7 @@ def test_repeated_runs_show_the_spread_and_which_claims_always_fail(tmp_path):
     table = repeated(paths)
     assert "| `null` | main (30) | 2 | 28, 29 | 28.5 |" in table
     assert "| clm-1025 | clm-1009 |" in table  # every run, then only some runs
-    assert "| `null` | held-out (12) | 1 | 12 | 12.0 |" in table
+    assert "| `null` | held-out 2 (12) | 1 | 12 | 12.0 |" in table
 
 
 def test_the_cost_chart_draws_and_refuses_a_run_that_broke_its_ceiling(tmp_path):

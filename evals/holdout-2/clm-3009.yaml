@@ -1,0 +1,63 @@
+case_id: clm-3009
+tests: Frequent claims, and the adjuster photographed the damage four days before the claimed loss. Refer.
+
+packet:
+  claim_id: clm-3009
+  received_at: 2026-12-12T12:25:00Z
+  documents:
+    - doc_id: doc-3009-fnol
+      kind: fnol
+      text: |
+        FIRST NOTICE OF LOSS
+        Policy number: pol-46635
+        Insured: Curtis Langley
+        Vehicle: 2020 Dodge Durango GT, VIN 1C4RDJDG4LC317650
+        Date of loss: 12/05/2026
+        Date reported: 12/08/2026
+        Description: Sideswiped on the highway by a car that didn't stop. Left side doors
+        and the mirror are damaged.
+    - doc_id: doc-3009-notes
+      kind: adjuster_notes
+      text: |
+        Inspection of the vehicle at the insured's home on 12/01/2026, booked for a
+        separate windshield chip. Left side doors already dented and scraped at that
+        visit, mirror hanging. Photos on file.
+    - doc_id: doc-3009-estimate
+      kind: repair_estimate
+      text: |
+        DURANGO COLLISION WORKS  ESTIMATE 6650
+        2020 Dodge Durango GT  VIN 1C4RDJDG4LC317650
+        Front door LH                             1,090.00
+        Rear door LH                              1,010.00
+        Outside mirror LH                           380.00
+        Body labor 16.0 hrs @ 92.00               1,472.00
+        Paint & materials                           818.00
+        TOTAL                                     4,770.00
+
+policy:
+  record_id: rec-pol-46635
+  policy_number: pol-46635
+  holder_name: Curtis Langley
+  status: active
+  effective_from: 2026-02-14
+  effective_to: 2027-02-14
+  coverages:
+    - {kind: collision, limit_cents: 3000000, deductible_cents: 50000}
+    - {kind: comprehensive, limit_cents: 3000000, deductible_cents: 50000}
+
+prior_claims:
+  - {record_id: rec-clm-0626, policy_number: pol-46635, incident_date: 2025-03-29, loss_type: collision, paid_cents: 266000}
+  - {record_id: rec-clm-0755, policy_number: pol-46635, incident_date: 2025-10-11, loss_type: vandalism, paid_cents: 118000}
+  - {record_id: rec-clm-0880, policy_number: pol-46635, incident_date: 2026-07-30, loss_type: collision, paid_cents: 309000}
+
+expected:
+  rationale: >-
+    The adjuster saw the same damage on 12/01, four days before the loss the claim
+    describes (12/05): the documents disagree about when it happened. With three prior
+    claims in 24 months, that's frequent claims with a date inconsistency. Refer to the SIU.
+  action: refer_to_siu
+  required_findings: [frequent_claims, date_inconsistency]
+  extraction:
+    loss_type: collision
+    incident_date: 2026-12-05
+    estimate_total_cents: 477000

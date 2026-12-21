@@ -28,8 +28,10 @@ from casefile.contracts.base import Cents, Contract, Identifier, LongText, Short
 from casefile.contracts.rules import payout_ceiling
 
 DEFAULT_DIR = Path(__file__).resolve().parents[3] / "evals" / "cases"
-# Written after the prompts were frozen (step 16) and never used to change one: see its README.
-HOLDOUT_DIR = DEFAULT_DIR.parent / "holdout"
+# Held-out claims, written after the prompts were frozen; each set's README holds its rules.
+# The first set found a bug and was spent fixing it. The second is the one that counts.
+SPENT_HOLDOUT_DIR = DEFAULT_DIR.parent / "holdout-1"
+HOLDOUT_DIR = DEFAULT_DIR.parent / "holdout-2"
 
 
 class ExpectedExtraction(Contract):
@@ -87,8 +89,8 @@ def load_case(path: Path) -> Case:
 
 
 def find_case(claim_id: str) -> Case:
-    """A case by its id, from either set. The ids don't overlap (clm-10xx and clm-20xx)."""
-    for directory in (DEFAULT_DIR, HOLDOUT_DIR):
+    """A case by its id, from any set. Ids don't overlap: clm-10xx, clm-20xx, clm-30xx."""
+    for directory in (DEFAULT_DIR, SPENT_HOLDOUT_DIR, HOLDOUT_DIR):
         path = directory / f"{claim_id}.yaml"
         if path.exists():
             return load_case(path)

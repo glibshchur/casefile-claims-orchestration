@@ -1,0 +1,53 @@
+case_id: clm-3002
+tests: A golf ball from the course next door cracks the windshield. Glass only, comprehensive, pay.
+
+packet:
+  claim_id: clm-3002
+  received_at: 2026-12-02T15:40:00Z
+  documents:
+    - doc_id: doc-3002-fnol
+      kind: fnol
+      text: |
+        FIRST NOTICE OF LOSS
+        Policy number: pol-18843
+        Insured: Walter Fenwick
+        Vehicle: 2020 Buick Enclave Essence, VIN 5GAEVAKW5LJ204417
+        Date of loss: 11/29/2026
+        Date reported: 11/30/2026
+        Description: My house backs onto the 7th hole. A golf ball came over the fence and
+        cracked the windshield of my car in the driveway. Nothing else is damaged.
+    - doc_id: doc-3002-estimate
+      kind: repair_estimate
+      text: |
+        SAFELANE GLASS  QUOTE 88-20417
+        2020 Buick Enclave Essence  VIN 5GAEVAKW5LJ204417
+        Windshield, OEM, heated wiper park          865.00
+        Moulding and clips                           64.00
+        Camera recalibration                        240.00
+        Labor 2.0 hrs @ 75.00                       150.00
+        TOTAL                                     1,319.00
+
+policy:
+  record_id: rec-pol-18843
+  policy_number: pol-18843
+  holder_name: Walter Fenwick
+  status: active
+  effective_from: 2026-09-09
+  effective_to: 2027-09-09
+  coverages:
+    - {kind: collision, limit_cents: 4000000, deductible_cents: 100000}
+    - {kind: comprehensive, limit_cents: 4000000, deductible_cents: 10000}
+
+prior_claims: []
+
+expected:
+  rationale: >-
+    Damage to glass only is a glass loss, paid under comprehensive with its $100
+    deductible. Pay the estimate less $100.
+  action: pay
+  payout_cents: 121900
+  required_findings: []
+  extraction:
+    loss_type: glass
+    incident_date: 2026-11-29
+    estimate_total_cents: 131900

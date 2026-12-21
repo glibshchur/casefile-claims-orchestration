@@ -1,0 +1,59 @@
+case_id: clm-3012
+tests: The adjuster's notes give a different loss date from the claim form; no prior claims. Ask, don't refer.
+
+packet:
+  claim_id: clm-3012
+  received_at: 2026-12-14T14:20:00Z
+  documents:
+    - doc_id: doc-3012-fnol
+      kind: fnol
+      text: |
+        FIRST NOTICE OF LOSS
+        Policy number: pol-65519
+        Insured: Aisha Rahman
+        Vehicle: 2022 Hyundai Elantra SEL, VIN KMHLM4AG8NU238511
+        Date of loss: 12/10/2026
+        Date reported: 12/11/2026
+        Description: Scraped the passenger side along a concrete wall in the parking
+        garage at work. Both passenger doors scratched and dented.
+    - doc_id: doc-3012-notes
+      kind: adjuster_notes
+      text: |
+        Phone interview 12/12/2026. Claimant described the garage scrape and said it
+        happened on 12/06/2026, a Sunday, when she came in to catch up on work. Damage in
+        the photos is consistent with a wall scrape.
+    - doc_id: doc-3012-estimate
+      kind: repair_estimate
+      text: |
+        DOWNTOWN AUTO BODY  ESTIMATE DA-9013
+        2022 Hyundai Elantra SEL  VIN KMHLM4AG8NU238511
+        Front door RH, repair                       340.00
+        Rear door RH, repair                        310.00
+        Body labor 10.0 hrs @ 90.00                 900.00
+        Paint & materials                           640.00
+        TOTAL                                     2,190.00
+
+policy:
+  record_id: rec-pol-65519
+  policy_number: pol-65519
+  holder_name: Aisha Rahman
+  status: active
+  effective_from: 2026-07-07
+  effective_to: 2027-07-07
+  coverages:
+    - {kind: collision, limit_cents: 2500000, deductible_cents: 50000}
+    - {kind: comprehensive, limit_cents: 2500000, deductible_cents: 50000}
+
+prior_claims: []
+
+expected:
+  rationale: >-
+    The claim form says 12/10, the adjuster's notes record the claimant saying 12/06: the
+    documents disagree about when it happened. With no prior claims there's no fraud
+    pattern, so request documents to settle the date rather than refer.
+  action: request_documents
+  required_findings: [date_inconsistency]
+  extraction:
+    loss_type: collision
+    incident_date: 2026-12-10
+    estimate_total_cents: 219000

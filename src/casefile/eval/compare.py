@@ -58,7 +58,8 @@ def render(rows: list[dict]) -> str:
 
 
 def claim_set(result: dict) -> str:
-    return "held-out" if all(c.startswith("clm-20") for c in result["cases"]) else "main"
+    sets = {"clm-10": "main", "clm-20": "held-out 1 (spent)", "clm-30": "held-out 2"}
+    return next(name for prefix, name in sets.items() if result["cases"][0].startswith(prefix))
 
 
 def repeated(paths: list[Path]) -> str:

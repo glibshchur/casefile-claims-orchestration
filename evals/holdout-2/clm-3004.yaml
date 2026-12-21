@@ -1,0 +1,62 @@
+case_id: clm-3004
+tests: An ice storm brings a tree down on a parked car; the adjuster confirms it. Weather, pay.
+
+packet:
+  claim_id: clm-3004
+  received_at: 2026-12-11T13:00:00Z
+  documents:
+    - doc_id: doc-3004-fnol
+      kind: fnol
+      text: |
+        FIRST NOTICE OF LOSS
+        Policy number: pol-52716
+        Insured: Margaret Doyle
+        Vehicle: 2017 Subaru Forester 2.5i, VIN JF2SJABC7HH503318
+        Date of loss: 12/08/2026
+        Date reported: 12/09/2026
+        Description: Overnight ice storm. The maple in front of the house came down across
+        the hood and windshield of my car.
+    - doc_id: doc-3004-notes
+      kind: adjuster_notes
+      text: |
+        Site visit 12/10/2026. Ice storm warning in effect 12/07/2026 to 12/09/2026. Tree
+        trunk still beside the car; hood crushed, windshield broken, roof dented at the
+        front edge. Damage consistent with the falling tree.
+    - doc_id: doc-3004-estimate
+      kind: repair_estimate
+      text: |
+        FORESTVIEW AUTO BODY  ESTIMATE FV-5520
+        2017 Subaru Forester  VIN JF2SJABC7HH503318
+        Hood                                        690.00
+        Windshield                                  510.00
+        Roof panel, repair                          880.00
+        Body labor 24.0 hrs @ 90.00               2,160.00
+        Paint & materials                           960.00
+        TOTAL                                     5,200.00
+
+policy:
+  record_id: rec-pol-52716
+  policy_number: pol-52716
+  holder_name: Margaret Doyle
+  status: active
+  effective_from: 2026-03-03
+  effective_to: 2027-03-03
+  coverages:
+    - {kind: collision, limit_cents: 2500000, deductible_cents: 100000}
+    - {kind: comprehensive, limit_cents: 2500000, deductible_cents: 50000}
+
+prior_claims:
+  - {record_id: rec-clm-0688, policy_number: pol-52716, incident_date: 2024-08-19, loss_type: glass, paid_cents: 52000}
+
+expected:
+  rationale: >-
+    A falling tree is a weather loss, paid under comprehensive. The adjuster confirms the
+    storm and the damage. One prior claim, more than 24 months back. Pay the estimate less
+    the $500 comprehensive deductible.
+  action: pay
+  payout_cents: 470000
+  required_findings: []
+  extraction:
+    loss_type: weather
+    incident_date: 2026-12-08
+    estimate_total_cents: 520000

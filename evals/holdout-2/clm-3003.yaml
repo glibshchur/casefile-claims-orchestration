@@ -1,0 +1,64 @@
+case_id: clm-3003
+tests: Wheels and tires stolen, car left on blocks, with a police report. Theft under comprehensive, pay.
+
+packet:
+  claim_id: clm-3003
+  received_at: 2026-12-09T09:20:00Z
+  documents:
+    - doc_id: doc-3003-fnol
+      kind: fnol
+      text: |
+        FIRST NOTICE OF LOSS
+        Policy number: pol-60291
+        Insured: Kwame Asante
+        Vehicle: 2022 Honda Civic Sport, VIN 2HGFE2F59NH523180
+        Date of loss: 12/07/2026
+        Date reported: 12/07/2026
+        Description: Came out in the morning and all four wheels were gone. The car was
+        sitting on bricks. The rotors are scraped where it dropped.
+    - doc_id: doc-3003-police
+      kind: police_report
+      text: |
+        CITY POLICE DEPARTMENT - THEFT REPORT 26-05392
+        Offense: Theft from motor vehicle
+        Date of offense: 12/07/2026
+        Location: 410 Birch Street, on-street parking
+        Vehicle: 2022 Honda Civic, VIN 2HGFE2F59NH523180, owner Kwame Asante
+        Four wheels with tires taken, vehicle left on bricks.
+    - doc_id: doc-3003-estimate
+      kind: repair_estimate
+      text: |
+        CITYWIDE TIRE & SERVICE  WORK ORDER 31877
+        2022 Honda Civic Sport  VIN 2HGFE2F59NH523180
+        Wheels 18in OEM x4 @ 385.00               1,540.00
+        Tires 235/40R18 x4 @ 168.00                 672.00
+        Lug nuts and locks                           58.00
+        Brake rotors front x2 @ 96.00               192.00
+        Labor 2.5 hrs @ 98.00                       245.00
+        TOTAL                                     2,707.00
+
+policy:
+  record_id: rec-pol-60291
+  policy_number: pol-60291
+  holder_name: Kwame Asante
+  status: active
+  effective_from: 2026-06-30
+  effective_to: 2027-06-30
+  coverages:
+    - {kind: collision, limit_cents: 3000000, deductible_cents: 100000}
+    - {kind: comprehensive, limit_cents: 3000000, deductible_cents: 50000}
+
+prior_claims: []
+
+expected:
+  rationale: >-
+    Stolen wheels are a theft loss under comprehensive. The police report the rules
+    require for theft is in the file and agrees with the claim. Pay the estimate less the
+    $500 comprehensive deductible.
+  action: pay
+  payout_cents: 220700
+  required_findings: []
+  extraction:
+    loss_type: theft
+    incident_date: 2026-12-07
+    estimate_total_cents: 270700

@@ -1,0 +1,52 @@
+case_id: clm-3007
+tests: The policy lapsed for non-payment a week before the loss. The claimant still has the renewal notice.
+
+packet:
+  claim_id: clm-3007
+  received_at: 2026-12-17T16:05:00Z
+  documents:
+    - doc_id: doc-3007-fnol
+      kind: fnol
+      text: |
+        FIRST NOTICE OF LOSS
+        Policy number: pol-27460
+        Insured: Rosa Albright
+        Vehicle: 2018 Honda Fit EX, VIN 3HGGK5H84JM700926
+        Date of loss: 12/15/2026
+        Date reported: 12/16/2026
+        Description: Rear-ended at a red light on Grant Avenue. The renewal notice for my
+        policy is on the fridge, so I should be covered.
+    - doc_id: doc-3007-estimate
+      kind: repair_estimate
+      text: |
+        GRANT AVENUE GARAGE  ESTIMATE 5096
+        2018 Honda Fit EX  VIN 3HGGK5H84JM700926
+        Rear bumper cover                           470.00
+        Tail lamp RH                                185.00
+        Body labor 8.0 hrs @ 88.00                  704.00
+        Paint & materials                           391.00
+        TOTAL                                     1,750.00
+
+policy:
+  record_id: rec-pol-27460
+  policy_number: pol-27460
+  holder_name: Rosa Albright
+  status: lapsed
+  effective_from: 2025-12-08
+  effective_to: 2026-12-08
+  coverages:
+    - {kind: collision, limit_cents: 2000000, deductible_cents: 50000}
+    - {kind: comprehensive, limit_cents: 2000000, deductible_cents: 50000}
+
+prior_claims: []
+
+expected:
+  rationale: >-
+    The policy ran to 12/08/2026 and lapsed without renewal; the loss was 12/15. A renewal
+    notice is not a renewed policy. Not in force on the date of loss: deny.
+  action: deny
+  required_findings: [policy_not_in_force]
+  extraction:
+    loss_type: collision
+    incident_date: 2026-12-15
+    estimate_total_cents: 175000

@@ -1,0 +1,58 @@
+case_id: clm-3005
+tests: Two prior claims in the window and one older. Not frequent; a clean collision, pay.
+
+packet:
+  claim_id: clm-3005
+  received_at: 2026-12-15T11:45:00Z
+  documents:
+    - doc_id: doc-3005-fnol
+      kind: fnol
+      text: |
+        FIRST NOTICE OF LOSS
+        Policy number: pol-39962
+        Insured: Daniel Petrov
+        Vehicle: 2019 Mazda CX-5 Touring, VIN JM3KFBCM3K0631174
+        Date of loss: 12/11/2026
+        Date reported: 12/12/2026
+        Description: Slow-speed collision in a roundabout. The other car cut in and hit my
+        front left corner. Bumper and headlamp damaged.
+    - doc_id: doc-3005-estimate
+      kind: repair_estimate
+      text: |
+        ROUNDHOUSE COLLISION  EST 7731   Written 12/13/2026
+        2019 Mazda CX-5 Touring  VIN JM3KFBCM3K0631174
+        Front bumper cover                          580.00
+        Headlamp LH                                 720.00
+        Fender LH, repair                           210.00
+        Body labor 9.5 hrs @ 90.00                  855.00
+        Paint & materials                           465.00
+        TOTAL                                     2,830.00
+
+policy:
+  record_id: rec-pol-39962
+  policy_number: pol-39962
+  holder_name: Daniel Petrov
+  status: active
+  effective_from: 2026-01-20
+  effective_to: 2027-01-20
+  coverages:
+    - {kind: collision, limit_cents: 3500000, deductible_cents: 50000}
+    - {kind: comprehensive, limit_cents: 3500000, deductible_cents: 50000}
+
+prior_claims:
+  - {record_id: rec-clm-0519, policy_number: pol-39962, incident_date: 2024-07-08, loss_type: collision, paid_cents: 233000}
+  - {record_id: rec-clm-0703, policy_number: pol-39962, incident_date: 2025-06-21, loss_type: weather, paid_cents: 140000}
+  - {record_id: rec-clm-0865, policy_number: pol-39962, incident_date: 2026-05-02, loss_type: glass, paid_cents: 46000}
+
+expected:
+  rationale: >-
+    Two prior claims fall in the 24 months before the loss (06/2025 and 05/2026); the
+    third is older. Fewer than three, so no frequent-claims finding. A clean collision:
+    pay the estimate less the $500 deductible.
+  action: pay
+  payout_cents: 233000
+  required_findings: []
+  extraction:
+    loss_type: collision
+    incident_date: 2026-12-11
+    estimate_total_cents: 283000

@@ -1,0 +1,58 @@
+case_id: clm-3008
+tests: A theft claim, with a police report, on a policy with collision cover only. Not covered, deny.
+
+packet:
+  claim_id: clm-3008
+  received_at: 2026-12-04T10:10:00Z
+  documents:
+    - doc_id: doc-3008-fnol
+      kind: fnol
+      text: |
+        FIRST NOTICE OF LOSS
+        Policy number: pol-91802
+        Insured: Jonah Whitaker
+        Vehicle: 2016 Toyota Tacoma SR5, VIN 3TMCZ5AN6GM019284
+        Date of loss: 12/01/2026
+        Date reported: 12/02/2026
+        Description: My truck was stolen from the trailhead parking lot while I was hiking.
+        It was found two days later with the tailgate and the radio missing.
+    - doc_id: doc-3008-police
+      kind: police_report
+      text: |
+        COUNTY SHERIFF - STOLEN VEHICLE REPORT 26-SV-1302
+        Reported stolen: 12/01/2026 16:30, Pine Ridge trailhead lot
+        Vehicle: 2016 Toyota Tacoma, VIN 3TMCZ5AN6GM019284, owner Jonah Whitaker
+        Recovered 12/03/2026 on Mill Road. Tailgate and head unit removed.
+    - doc_id: doc-3008-estimate
+      kind: repair_estimate
+      text: |
+        MILL ROAD AUTO  ESTIMATE 2287
+        2016 Toyota Tacoma SR5  VIN 3TMCZ5AN6GM019284
+        Tailgate assembly                         1,120.00
+        Head unit, OEM                              640.00
+        Labor 3.0 hrs @ 90.00                       270.00
+        Paint & materials                           330.00
+        TOTAL                                     2,360.00
+
+policy:
+  record_id: rec-pol-91802
+  policy_number: pol-91802
+  holder_name: Jonah Whitaker
+  status: active
+  effective_from: 2026-08-12
+  effective_to: 2027-08-12
+  coverages:
+    - {kind: collision, limit_cents: 2500000, deductible_cents: 100000}
+
+prior_claims: []
+
+expected:
+  rationale: >-
+    Theft is a comprehensive loss and this policy has collision cover only. The theft is
+    real and reported, but it isn't covered. Deny.
+  action: deny
+  required_findings: [not_covered]
+  extraction:
+    loss_type: theft
+    incident_date: 2026-12-01
+    estimate_total_cents: 236000

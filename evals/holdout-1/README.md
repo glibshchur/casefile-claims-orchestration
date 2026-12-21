@@ -1,4 +1,11 @@
-# Held-out claims
+# Held-out claims, set 1 (spent)
+
+> **Spent on 2026-12-21.** Three runs of every setup on this set (step 17) found a bug:
+> the extractor read the estimate number `EST 2026-1187` in clm-2004 as a date before the
+> loss. The fix (commit `442889e`) was made because of these results, so by the rule below
+> this set no longer counts as held out. It stays as a regression set. The held-out set that
+> counts is [`../holdout-2/`](../holdout-2/).
+
 
 Twelve claims (clm-2001 to clm-2012) written on 2026-12-21, after the prompts and triage
 rules were frozen at commit `6f752d7`. The first 30 claims in `../cases/` were written
@@ -27,7 +34,7 @@ would also test whether the rules hold up against another person's idea of a cla
 Run it with:
 
 ```bash
-uv run python -m casefile.eval.run --system gemini-reviewer-reasons-medium --cases evals/holdout
+uv run python -m casefile.eval.run --system gemini-reviewer-reasons-medium --cases evals/holdout-1
 ```
 
-Results are written as `results/<date>-<system>-holdout.json`, so the two sets never mix.
+Its results were written as `results/2026-12-21-<system>-holdout-v2*.json`, when this folder was still `evals/holdout/`.
