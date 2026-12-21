@@ -1,5 +1,12 @@
 # Casefile: claims triage for a regional auto insurer
 
+> A portfolio project. The insurer, its claims and its records are synthetic, and nothing here
+> has run in production.
+
+Multi-agent claims triage with typed handoffs, hard cost ceilings, replayable snapshots and a
+person signing off every recommendation. Built with Python, LangGraph, Gemini, PostgreSQL,
+OpenTelemetry and FastAPI.
+
 **Problem.** A regional auto insurer receives 900 claims a day. Each one needs its documents
 read, prior claims and policy limits checked, the repair estimate sanity-checked, and a
 recommendation written, and no claim may be paid without a person signing off.
@@ -15,6 +22,28 @@ twelve claims written after the prompts were frozen, all three setups scored 12 
 only if its wrong-payment rate beats the single prompt's on real claims. On these claims the
 two are close on accuracy, and the reviewer catches less than it costs. Why, and what to
 measure, is in [docs/TRADEOFF.md](docs/TRADEOFF.md).
+
+![The review UI: a claim waiting at the human gate, with the recommendation, its findings and
+the decision form on the left, and the documents and policy record it cites on the
+right](docs/images/review-ui.png)
+
+## Try it in five minutes, no API key
+
+Every model answer from the final run is committed, so the 30 claims can be rebuilt and
+reviewed without calling Gemini. You need git, [uv](https://docs.astral.sh/uv/) and Docker.
+
+```bash
+git clone https://github.com/glibshchur/casefile-claims-orchestration.git
+cd casefile-claims-orchestration
+make install               # Python 3.12 and dependencies
+cp .env.example .env       # the local database URL; no key needed for this
+make db                    # Postgres in Docker on port 5433
+make restore RESULTS=results/2026-12-21-gemini-final.json   # rebuild the 30 runs from the recordings
+make ui RESULTS=results/2026-12-21-gemini-final.json        # open http://127.0.0.1:8000
+```
+
+Approve or reject a claim, open its history, and replay it. Decisions go to your local
+Postgres only.
 
 ## Results
 
@@ -39,10 +68,10 @@ each showed.
 ![Cost per claim in the final run, all far under the $0.05 ceiling, and the same 30 claims
 with the ceiling cut to $0.003: every claim stops at or under the line](docs/images/cost-per-claim.png)
 
-## How to run
+## All commands
 
 ```bash
-uv sync
+make install
 make test                  # no key, no network, no cost
 cp .env.example .env       # then add your GEMINI_API_KEY
 make live                  # checks the real Gemini API, about one cent
@@ -68,6 +97,19 @@ make jaeger                # optional trace viewer at http://localhost:16686
 
 ## How it works
 
+```mermaid
+flowchart LR
+    D["Claim documents"] --> E["Extractor<br/>documents to facts"]
+    E --> C["Code<br/>coverage, limits, payout,<br/>prior claims, dates"]
+    C --> I["Investigator<br/>findings and a recommendation"]
+    I --> R["Reviewer<br/>notes, then a decision"]
+    R -. "send back" .-> I
+    R -. "send back" .-> E
+    R -- approve --> G{"Human gate"}
+    G -- "approve" --> W[("Claims system,<br/>written once")]
+    G -- "reject" --> N["Nothing written"]
+```
+
 A supervisor routes each claim through three specialists (extractor, investigator, reviewer).
 Every handoff is a typed object, never free text. Code, not a model, does every comparison
 the outcome depends on: coverage, limits, the maximum payable, prior claims in the window, and
@@ -78,10 +120,12 @@ step limit terminate the graph in code, and a human approval gate sits in front 
 recommendation and every write back to the claims system: a claim parks at the gate as a stored
 snapshot, a named person approves or rejects the exact snapshot they reviewed, and only an
 approval can be written out, through one module that re-checks the claim before writing.
+The supervisor is plain code, not a model: the same state always routes the same way, which
+is what makes exact replay possible.
 
 The person decides in a small review UI (`make ui`): a queue of claims at the gate, and a
-page per claim with the recommendation, the findings, the figures code computed and the
-documents they cite, next to Approve and Reject. The buttons call the same code as the
+page per claim with the recommendation, the findings, the reviewer's notes, the figures and
+date checks code computed, and the documents they cite, next to Approve and Reject. The buttons call the same code as the
 command line. There's no login: it listens on 127.0.0.1 only, and a real deployment would put
 single sign-on in front of it.
 
@@ -92,7 +136,7 @@ reviewer's malformed answer stopped, in Jaeger:
 Gemini calls; the reviewer's call is marked as an error and the run stops
 there](docs/images/trace-clm-1005-halted.jpg)
 
-## Ship gate
+## What's verified
 
 - [x] 30 recorded claim runs, each with a trace showing the exact node path taken
   (`make traces` rebuilds all 30 paths of the final run from the traces alone; all match, as
@@ -117,3 +161,7 @@ figure and date between reading and judging; no wrong payment reached a person i
 run), and where they don't (1.6 times the cost, a reviewer that caught about one error in five
 when it was measured, and most of the safety comes from controls that would wrap a single
 prompt just as well).
+
+## License
+
+MIT. See [LICENSE](LICENSE).
