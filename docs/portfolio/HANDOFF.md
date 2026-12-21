@@ -12,7 +12,7 @@ ready to paste. Every number here comes from the committed results files (2026-1
 | Cost-per-claim chart | [`../images/cost-per-claim.png`](../images/cost-per-claim.png) |
 | A run in Jaeger | [`../images/trace-clm-1005-halted.jpg`](../images/trace-clm-1005-halted.jpg) |
 | The write-up: where multi-agent helps and where it doesn't | [`../TRADEOFF.md`](../TRADEOFF.md) |
-| **Not in the repo: the two videos** | An explainer (91 s) and a how-to recorded from the review UI (91 s), both 1920×1080 MP4 with sound: `casefile-explainer.mp4` (33 MB) and `casefile-howto.mp4` (12 MB). Bring them over yourself. They show the first version: the UI now also shows the reviewer's notes and the date checks, so regenerate them if they matter for a listing. |
+| **Not in the repo: the two videos** | An explainer (91 s) and a how-to recorded from the review UI (101 s), both 1920×1080 MP4 with sound, made from the final run: `casefile-explainer.mp4` (37 MB) and `casefile-howto.mp4` (17 MB). Bring them over yourself. |
 
 ## 1. Set up on a new machine (about 10 minutes, no API key, no cost)
 
