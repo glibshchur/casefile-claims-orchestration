@@ -186,3 +186,19 @@ class HumanDecision(Contract):
     approved: bool
     note: str | None = Field(default=None, max_length=600)
     decided_at: datetime
+
+
+# --- claims system -> state ----------------------------------------------------------------
+
+
+class Settlement(Contract):
+    """The claims system's receipt for the one write a claim gets: what was recorded there.
+
+    Only the claims-system adapter creates one, and only for a claim a person approved. The
+    state checks it matches the approved recommendation exactly.
+    """
+
+    reference: Identifier  # the claims system's own id for the write
+    action: Action
+    payout_cents: Cents | None
+    written_at: datetime

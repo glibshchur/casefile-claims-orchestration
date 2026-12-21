@@ -15,7 +15,7 @@ the termination conditions are written and tested before any agent makes a model
 | 4 | Model client | One interface: a Gemini adapter, a scripted fake, a recorder for replay | Tests and CI run with no key. Replay needs recorded model outputs, since models are not deterministic. | done |
 | 5 | Agents and graph | Supervisor, extractor, investigator, reviewer in LangGraph, guards on the edges | Agents arrive only now, inside limits that already exist and are already tested. | done |
 | 6 | State store | Postgres in Docker, a snapshot per step keyed by claim and step | Makes resume and replay real: a run is a sequence of stored states, not process memory. | done |
-| 7 | Human gate | Hard interrupt before any payout recommendation or claims-system write | Blocking, not advisory. The graph cannot reach a payout without a recorded approval. | |
+| 7 | Human gate | Hard interrupt before any payout recommendation or claims-system write | Blocking, not advisory. The graph cannot reach a payout without a recorded approval. | done |
 | 8 | Tracing | OpenTelemetry span per node; node path exported per run | The ship gate wants the exact path of every run, read from the trace, not from logs. | |
 | 9 | Ship gate | 30 claims run and recorded, one replay, cost chart, single-prompt baseline, README and TRADEOFF | The numbers and the recommendation are what a reviewer actually reads. | |
 
@@ -273,3 +273,45 @@ with no model called: 16 of 16 reached the identical final state, the halted clm
 policy up again, from the same case files. In production the policy system can change between
 a run and its replay, so lookups would be recorded like model answers. Not done here, because
 the case files never change.
+
+**The gate is a stored pause, not a waiting process (step 7).** A claim at the gate is a
+snapshot with status `awaiting_human`; the run's process ends there. A person may take hours or
+days, so nothing should sit in memory waiting, and the decision can come from any process,
+later. Given up: LangGraph's `interrupt()` and `Command(resume=...)`, which need LangGraph's own
+checkpointer (step 6 chose our own store instead), so the step 0 note about using LangGraph's
+interrupts no longer holds. Would change if decisions had to arrive within one live session, such
+as a chat with an adjuster.
+
+**A person approves exactly what they saw (step 7).** `decide` takes the snapshot number the
+person reviewed and is refused if the claim has moved on since, the same compare-and-set idea as
+the snapshot keys. A claim can be decided once, and only while it waits at the gate: a halted
+claim has no reviewed recommendation to approve, so it goes to manual handling instead. The
+person approves or rejects; they can't change the amount. Given up: amending in place. An
+adjuster who wants a different outcome rejects and handles the claim by hand, which keeps "what
+was approved" identical to "what the system recommended and the reviewer checked".
+
+**One door out, and it checks for itself (step 7).** Everything that leaves Casefile (a payout,
+a denial, a referral, a request for documents) is one write to the claims system, through
+`casefile.claims`. Before writing, it rebuilds the claim state from plain data, so every
+invariant runs again: a state built with `model_construct` (which skips validation) or edited
+after the fact can't carry an unapproved or oversized payout through. A test checks that no
+module but `runs.py` imports `casefile.claims`, so the agents, graph and supervisor have no way
+to write out. Each switched-off check was caught by the tests (1 to 4 failures each).
+
+**One write per claim, safe to retry (step 7).** The claims system keys writes by claim: the
+same write again returns the first receipt, a different one is refused. So if the process dies
+after the write but before the receipt is saved, `settle` can simply run again; a test does
+exactly that. The receipt goes into the state as `settlement`, and the state refuses a
+settlement that lacks an approval or differs from the approved action and amount.
+
+**Replay stops at the gate (step 7).** A replay re-runs what the machine did. The person's
+decision and the settlement are inputs from outside, recorded in the snapshots after the gate,
+so a replay of a decided run is compared with the gate snapshot, and replaying from after the
+decision is refused rather than faked.
+
+**The gate on real runs (step 7).** On 2026-12-21, on runs from the second Gemini eval
+([transcript](../results/gate/2026-12-21.txt)): an approval on an out-of-date snapshot was
+refused; the approval of clm-1002 ($4,500, capped at the limit) was recorded and written; a
+second decision on it was refused; clm-1005 (refer to SIU) was rejected and nothing was
+written; the halted clm-1007 could not be approved. The claims system ended with exactly one
+row. The decided run still replays to its gate snapshot.

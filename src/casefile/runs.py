@@ -1,15 +1,25 @@
-"""Start, resume and replay claim runs, with a snapshot after every step.
+"""Start, resume, replay and decide claim runs, with a snapshot after every step.
 
     uv run python -m casefile.runs list
     uv run python -m casefile.runs show <run_id>
     uv run python -m casefile.runs replay <run_id> [--from <seq>]
     uv run python -m casefile.runs resume <run_id>
+    uv run python -m casefile.runs review <run_id>
+    uv run python -m casefile.runs decide <run_id> --seen <seq> --approver <id> --approve|--reject
+    uv run python -m casefile.runs settle <run_id>
 
 **Start** records every model answer to ``results/recordings/<run_id>.jsonl`` and saves a
 snapshot after each step. **Resume** picks a stopped run up from its last snapshot, for when
 a process dies mid-claim. **Replay** re-runs a claim from any snapshot with the recorded
 answers instead of the model, writes nothing, and checks it ends exactly where the original
 did. That's the proof that a stored run is a complete record of what happened.
+
+**The human gate** (step 7). A run that reaches the gate stops with its recommendation
+parked: no process waits on it, because a person may take hours. **Review** prints what the
+person is deciding on. **Decide** records their decision as a new snapshot, but only on the
+exact snapshot they reviewed (``--seen``), so nobody approves something that changed after
+they looked. An approval is then **settled**: written to the claims system, through the one
+check in ``casefile.claims``. Settling is safe to repeat after a crash.
 
 A known gap, kept visible: if a process dies after a model call was paid for but before its
 step was saved, that call's cost is missing from the claim's usage. At most one call per
@@ -20,10 +30,12 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 
 from casefile.agents import RecordsSource, make_workers
-from casefile.contracts import ClaimState, RunStatus
+from casefile.claims import ClaimsConflict, ClaimsSystem, NotApproved
+from casefile.contracts import ClaimState, HumanDecision, RunStatus
 from casefile.graph import run_claim
 from casefile.model import ModelClient, RecordingClient, ReplayClient
 from casefile.store import Run, Snapshot, SnapshotStore, latest, new_run_id
@@ -96,16 +108,96 @@ class Replay:
 def replay_run(
     run_id: str, *, records: RecordsSource, store: SnapshotStore, from_seq: int = 0
 ) -> Replay:
-    """Re-run from snapshot ``from_seq`` on the recorded answers. Writes nothing."""
+    """Re-run from snapshot ``from_seq`` on the recorded answers. Writes nothing.
+
+    A replay re-runs what the machine did, so it's compared with the last snapshot before a
+    person decided. The decision and the settlement are inputs from outside, recorded in the
+    snapshots after it, not something a replay can reproduce.
+    """
     snaps = store.snapshots(run_id)
     start = next((s for s in snaps if s.seq == from_seq), None)
     if start is None:
         raise ValueError(f"run {run_id} has no snapshot {from_seq} (0 to {snaps[-1].seq})")
+    machine = [s for s in snaps if s.state.human_decision is None]
+    if start.seq > machine[-1].seq:
+        raise ValueError(f"snapshot {from_seq} is after the human decision: nothing to replay")
     recording = store.run(run_id).recording
     assert recording is not None
     client = ReplayClient(Path(recording), skip=start.recording_offset)
     final = run_claim(start.state, make_workers(client, records))
-    return Replay(run_id, from_seq, final, snaps[-1].state, client.unused)
+    return Replay(run_id, from_seq, final, machine[-1].state, client.unused)
+
+
+# --- the human gate -------------------------------------------------------------------------
+
+
+class NotAwaitingHuman(RuntimeError):
+    """Only a claim parked at the gate can be decided."""
+
+
+class StaleDecision(RuntimeError):
+    """The claim changed after the person looked at it."""
+
+
+def decide_run(
+    run_id: str,
+    *,
+    store: SnapshotStore,
+    seen_seq: int,
+    approver: str,
+    approved: bool,
+    note: str | None = None,
+    now: datetime | None = None,
+) -> ClaimState:
+    """Record a person's decision on the snapshot they reviewed. Writes nothing outside."""
+    last = latest(store, run_id)
+    if last.seq != seen_seq:
+        raise StaleDecision(f"{run_id} is at snapshot {last.seq}; you reviewed {seen_seq}")
+    if last.state.status is not RunStatus.AWAITING_HUMAN:
+        raise NotAwaitingHuman(f"{run_id} is {last.state.status.value}, not awaiting a decision")
+    decision = HumanDecision(
+        approver=approver, approved=approved, note=note, decided_at=now or datetime.now(UTC)
+    )
+    state = last.state.evolve(human_decision=decision, status=RunStatus.COMPLETED)
+    store.save(Snapshot(run_id, last.seq + 1, state, last.recording_offset))
+    return state
+
+
+def settle_run(run_id: str, *, store: SnapshotStore, claims: ClaimsSystem) -> ClaimState:
+    """Write an approved claim to the claims system, once. Safe to call again."""
+    last = latest(store, run_id)
+    if last.state.settlement is not None:
+        return last.state
+    receipt = claims.write(last.state, run_id)  # the gate: raises unless a person approved
+    state = last.state.evolve(settlement=receipt)
+    store.save(Snapshot(run_id, last.seq + 1, state, last.recording_offset))
+    return state
+
+
+def review_text(state: ClaimState, seq: int) -> str:
+    """What the person at the gate is deciding on, in one screen."""
+    lines = [f"{state.claim_id}: {_describe(state)}, snapshot {seq}"]
+    if state.investigation is None:
+        return "\n".join([*lines, "No recommendation: this claim needs manual handling."])
+    rec = state.investigation.recommendation
+    payout = f" ${rec.payout_cents / 100:,.2f}" if rec.payout_cents is not None else ""
+    lines += ["", f"Recommendation: {rec.action.value.upper()}{payout}", f"  {rec.rationale}"]
+    lines.append(f"  evidence: {', '.join(rec.evidence)}")
+    lines.append("Findings:" if state.investigation.findings else "Findings: none")
+    for f in state.investigation.findings:
+        lines.append(f"  [{f.severity.value}] {f.code.value}: {f.detail}")
+        lines.append(f"      evidence: {', '.join(f.evidence)}")
+    sends = sum(r.decision.value == "send_back" for r in state.reviews)
+    lines.append(f"Reviewer: approved after {sends} send-back(s)")
+    if state.human_decision is not None:
+        d = state.human_decision
+        verdict = "APPROVED" if d.approved else "REJECTED"
+        lines.append(f"Decision: {verdict} by {d.approver} at {d.decided_at:%Y-%m-%d %H:%M} UTC")
+        if d.note:
+            lines.append(f"  note: {d.note}")
+    if state.settlement is not None:
+        lines.append(f"Written to the claims system: {state.settlement.reference}")
+    return "\n".join(lines)
 
 
 # --- command line -------------------------------------------------------------------------
@@ -131,6 +223,15 @@ def _open_store():
     return store
 
 
+def _open_claims():
+    import os
+
+    from casefile.claims import PostgresClaimsSystem
+    from casefile.store import DATABASE_URL_ENV
+
+    return PostgresClaimsSystem(os.environ[DATABASE_URL_ENV])
+
+
 def _describe(s: ClaimState) -> str:
     halt = f" ({s.halt_reason.value})" if s.halt_reason else ""
     return f"{s.status.value}{halt}, {s.usage.steps} steps, ${s.usage.usd:.4f}"
@@ -147,9 +248,28 @@ def main() -> None:
     replay.add_argument("--from", dest="from_seq", type=int, default=0)
     resume = sub.add_parser("resume", help="carry on a run that stopped mid-claim")
     resume.add_argument("run_id")
+    review = sub.add_parser("review", help="what the person at the gate is deciding on")
+    review.add_argument("run_id")
+    decide = sub.add_parser("decide", help="record a person's decision, then settle approvals")
+    decide.add_argument("run_id")
+    decide.add_argument("--seen", type=int, required=True, help="the snapshot you reviewed")
+    decide.add_argument("--approver", required=True)
+    choice = decide.add_mutually_exclusive_group(required=True)
+    choice.add_argument("--approve", action="store_true")
+    choice.add_argument("--reject", action="store_true")
+    decide.add_argument("--note")
+    settle = sub.add_parser("settle", help="finish writing an approved claim after a crash")
+    settle.add_argument("run_id")
     args = parser.parse_args()
     store = _open_store()
+    try:
+        _run_command(args, store)
+    except (StaleDecision, NotAwaitingHuman, NotApproved, ClaimsConflict) as refused:
+        # Expected refusals: the gate doing its job. Said plainly, not as a crash.
+        raise SystemExit(f"refused: {refused}") from None
 
+
+def _run_command(args: argparse.Namespace, store: SnapshotStore) -> None:
     if args.command == "list":
         for run in store.runs():
             print(f"{run.run_id}  {_describe(latest(store, run.run_id).state)}")
@@ -182,6 +302,24 @@ def main() -> None:
             store=store,
         )
         print(f"{run.run_id}  {_describe(final)}")
+    elif args.command == "review":
+        last = latest(store, args.run_id)
+        print(review_text(last.state, last.seq))
+    elif args.command == "decide":
+        state = decide_run(
+            args.run_id,
+            store=store,
+            seen_seq=args.seen,
+            approver=args.approver,
+            approved=args.approve,
+            note=args.note,
+        )
+        if args.approve:
+            state = settle_run(args.run_id, store=store, claims=_open_claims())
+        print(review_text(state, latest(store, args.run_id).seq))
+    elif args.command == "settle":
+        state = settle_run(args.run_id, store=store, claims=_open_claims())
+        print(review_text(state, latest(store, args.run_id).seq))
 
 
 if __name__ == "__main__":

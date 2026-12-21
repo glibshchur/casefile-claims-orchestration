@@ -7,10 +7,6 @@ own Postgres schema, dropped afterwards, so tests never see each other's runs.
 
 from __future__ import annotations
 
-import os
-import uuid
-from urllib.parse import quote
-
 import pytest
 from factories import investigated_state, new_state
 from pydantic import ValidationError
@@ -18,7 +14,6 @@ from pydantic import ValidationError
 from casefile.bounds import enter
 from casefile.contracts import NodeName
 from casefile.store import (
-    DATABASE_URL_ENV,
     MemoryStore,
     PostgresStore,
     Run,
@@ -28,25 +23,12 @@ from casefile.store import (
     latest,
 )
 
-DB_URL = os.environ.get(DATABASE_URL_ENV)
-
 
 @pytest.fixture
-def postgres():
-    if not DB_URL:
-        pytest.skip(f"needs {DATABASE_URL_ENV} (run `make db`, then `make test-db`)")
-    import psycopg
-
-    schema = f"test_{uuid.uuid4().hex[:10]}"
-    with psycopg.connect(DB_URL, autocommit=True) as admin:
-        admin.execute(f"create schema {schema}")
-        sep = "&" if "?" in DB_URL else "?"
-        store = PostgresStore(f"{DB_URL}{sep}options={quote(f'-c search_path={schema}')}")
-        try:
-            yield store
-        finally:
-            store.close()
-            admin.execute(f"drop schema {schema} cascade")
+def postgres(pg_url):
+    store = PostgresStore(pg_url)
+    yield store
+    store.close()
 
 
 @pytest.fixture(params=["memory", "postgres"])

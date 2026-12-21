@@ -676,6 +676,49 @@
       "title": "RunStatus",
       "type": "string"
     },
+    "Settlement": {
+      "additionalProperties": false,
+      "description": "The claims system's receipt for the one write a claim gets: what was recorded there.\n\nOnly the claims-system adapter creates one, and only for a claim a person approved. The\nstate checks it matches the approved recommendation exactly.",
+      "properties": {
+        "reference": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[a-z0-9][a-z0-9-]*$",
+          "title": "Reference",
+          "type": "string"
+        },
+        "action": {
+          "$ref": "#/$defs/Action"
+        },
+        "payout_cents": {
+          "anyOf": [
+            {
+              "description": "Amount in US cents",
+              "maximum": 100000000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Payout Cents"
+        },
+        "written_at": {
+          "format": "date-time",
+          "title": "Written At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "reference",
+        "action",
+        "payout_cents",
+        "written_at"
+      ],
+      "title": "Settlement",
+      "type": "object"
+    },
     "Severity": {
       "enum": [
         "info",
@@ -857,6 +900,17 @@
       "anyOf": [
         {
           "$ref": "#/$defs/HumanDecision"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "settlement": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Settlement"
         },
         {
           "type": "null"

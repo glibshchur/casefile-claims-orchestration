@@ -25,6 +25,7 @@ from casefile.contracts.handoffs import (
     ReviewDecision,
     ReviewTarget,
     ReviewVerdict,
+    Settlement,
 )
 from casefile.contracts.packet import ClaimPacket
 from casefile.contracts.records import PolicyRecord, PriorClaim
@@ -102,6 +103,9 @@ class ClaimState(Contract):
     # Written by a person.
     human_decision: HumanDecision | None = None
 
+    # Written by the claims-system adapter, only after a person approved.
+    settlement: Settlement | None = None
+
     status: RunStatus = RunStatus.RUNNING
     halt_reason: HaltReason | None = None
 
@@ -132,7 +136,20 @@ class ClaimState(Contract):
         self._check_payout()
         self._check_steps()
         self._check_status()
+        self._check_settlement()
         return self
+
+    def _check_settlement(self) -> None:
+        # Nothing reaches the claims system without a person's approval, and what reaches it
+        # is exactly what was approved: same action, same amount.
+        if self.settlement is None:
+            return
+        if self.human_decision is None or not self.human_decision.approved:
+            raise ValueError("a settlement needs an approving human decision")
+        assert self.investigation is not None  # a decision needs one (_check_order)
+        rec = self.investigation.recommendation
+        if (self.settlement.action, self.settlement.payout_cents) != (rec.action, rec.payout_cents):
+            raise ValueError("settlement differs from the approved recommendation")
 
     def _check_steps(self) -> None:
         # The step count can't drift from the path, and no state can hold a longer path than

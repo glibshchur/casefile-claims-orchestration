@@ -21,6 +21,7 @@ from casefile.contracts.handoffs import (
     ReviewIssueCode,
     ReviewTarget,
     ReviewVerdict,
+    Settlement,
     Severity,
     Vehicle,
 )
@@ -74,6 +75,7 @@ __all__ = [
     "ReviewTarget",
     "ReviewVerdict",
     "RunStatus",
+    "Settlement",
     "Severity",
     "Usage",
     "Vehicle",

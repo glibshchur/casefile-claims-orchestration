@@ -25,6 +25,7 @@ from casefile.contracts import (
     PolicyRecord,
     PriorClaim,
     ReviewVerdict,
+    Settlement,
 )
 
 SCHEMAS: dict[str, type[BaseModel]] = {
@@ -35,6 +36,7 @@ SCHEMAS: dict[str, type[BaseModel]] = {
     "investigation": Investigation,
     "review-verdict": ReviewVerdict,
     "human-decision": HumanDecision,
+    "settlement": Settlement,
     "claim-state": ClaimState,
 }
 

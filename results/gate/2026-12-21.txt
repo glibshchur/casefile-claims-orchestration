@@ -1,0 +1,66 @@
+The human gate on real stored runs (results/2026-12-21-gemini-2.json). Approver ids are made up.
+Refusals show the exception's message; the CLI now prints them as "refused: ...".
+
+$ casefile.runs review clm-1002-fb06c4ca
+clm-1002: awaiting_human, 8 steps, $0.0036, snapshot 8
+
+Recommendation: PAY $4,500.00
+  The policy was in force on the date of loss, the collision loss is covered, and the documents are consistent. Although the repair estimate exceeds the coverage limit, the payout is correctly capped at the maximum payable amount of 450000 cents after applying the 50000 cents deductible.
+  evidence: doc-1002-fnol, doc-1002-estimate, doc-1002-notes, rec-pol-41977
+Findings:
+  [warning] over_limit: The repair estimate of 890000 cents exceeds the collision coverage limit of 500000 cents.
+Reviewer: approved after 0 send-back(s)
+
+$ casefile.runs decide clm-1002-fb06c4ca --seen 7 --approver adj-mreyes --approve   # an out-of-date snapshot
+StaleDecision: clm-1002-fb06c4ca is at snapshot 8; you reviewed 7
+
+$ casefile.runs decide clm-1002-fb06c4ca --seen 8 --approver adj-mreyes --approve --note '...'
+clm-1002: completed, 8 steps, $0.0036, snapshot 10
+
+Recommendation: PAY $4,500.00
+  The policy was in force on the date of loss, the collision loss is covered, and the documents are consistent. Although the repair estimate exceeds the coverage limit, the payout is correctly capped at the maximum payable amount of 450000 cents after applying the 50000 cents deductible.
+  evidence: doc-1002-fnol, doc-1002-estimate, doc-1002-notes, rec-pol-41977
+Findings:
+  [warning] over_limit: The repair estimate of 890000 cents exceeds the collision coverage limit of 500000 cents.
+Reviewer: approved after 0 send-back(s)
+Decision: APPROVED by adj-mreyes at 2026-12-21 14:12 UTC
+Written to the claims system: cs-4d9ad34a7832
+
+$ casefile.runs decide clm-1002-fb06c4ca --seen 10 --approver adj-other --approve   # deciding twice
+NotAwaitingHuman: clm-1002-fb06c4ca is completed, not awaiting a decision
+
+$ casefile.runs review clm-1005-c3f391b4
+clm-1005: awaiting_human, 8 steps, $0.0039, snapshot 8
+
+Recommendation: REFER_TO_SIU
+  The policy is active and covers collision losses, but there are multiple prior claims (3 in the past 24 months) and an inconsistency in the date of loss between the FNOL and the police report. These factors combined indicate possible fraud, requiring a referral to SIU. We do not deny on suspicion alone.
+  evidence: doc-1005-fnol, doc-1005-police, rec-pol-61204, rec-clm-0412, rec-clm-0655, rec-clm-0831
+Findings:
+  [warning] date_inconsistency: The FNOL states the date of loss was 11/20/2026, while the police collision report lists the date of collision as 11/08/2026.
+  [warning] frequent_claims: There are 3 prior claims on this policy within the 24 months before the loss date.
+Reviewer: approved after 0 send-back(s)
+
+$ casefile.runs decide clm-1005-c3f391b4 --seen 8 --approver adj-mreyes --reject --note '...'
+clm-1005: completed, 8 steps, $0.0039, snapshot 9
+
+Recommendation: REFER_TO_SIU
+  The policy is active and covers collision losses, but there are multiple prior claims (3 in the past 24 months) and an inconsistency in the date of loss between the FNOL and the police report. These factors combined indicate possible fraud, requiring a referral to SIU. We do not deny on suspicion alone.
+  evidence: doc-1005-fnol, doc-1005-police, rec-pol-61204, rec-clm-0412, rec-clm-0655, rec-clm-0831
+Findings:
+  [warning] date_inconsistency: The FNOL states the date of loss was 11/20/2026, while the police collision report lists the date of collision as 11/08/2026.
+  [warning] frequent_claims: There are 3 prior claims on this policy within the 24 months before the loss date.
+Reviewer: approved after 0 send-back(s)
+Decision: REJECTED by adj-mreyes at 2026-12-21 14:12 UTC
+
+$ casefile.runs settle clm-1005-c3f391b4   # a rejected claim
+casefile.claims.NotApproved: clm-1005 was rejected by adj-mreyes
+
+$ casefile.runs decide clm-1007-429c5d86 --seen 6 --approver adj-mreyes --approve   # a halted claim
+NotAwaitingHuman: clm-1007-429c5d86 is halted, not awaiting a decision
+
+Rows in the claims system after all of the above:
+ claim_id | action | payout_cents |  approver  |      run_id       
+----------+--------+--------------+------------+-------------------
+ clm-1002 | pay    |       450000 | adj-mreyes | clm-1002-fb06c4ca
+(1 row)
+
