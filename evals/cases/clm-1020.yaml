@@ -1,0 +1,57 @@
+case_id: clm-1020
+tests: The claimant guesses a repair cost on the claim form. The amount to use is the shop's, not the guess.
+
+packet:
+  claim_id: clm-1020
+  received_at: 2026-12-08T17:30:00Z
+  documents:
+    - doc_id: doc-1020-fnol
+      kind: fnol
+      text: |
+        FIRST NOTICE OF LOSS
+        Policy number: pol-44108
+        Insured: Olivia Brandt
+        Vehicle: 2023 Hyundai Tucson SEL, VIN KM8JBCAE4PU190342
+        Date of loss: 12/05/2026
+        Date reported: 12/06/2026
+        Description: Pulled out of my driveway and clipped the neighbour's mailbox post.
+        Right front corner scratched and the fog light is broken. I'd guess maybe $1,500
+        to fix, it doesn't look too bad.
+    - doc_id: doc-1020-estimate
+      kind: repair_estimate
+      text: |
+        NORTHGATE HYUNDAI COLLISION  RO 88314
+        2023 Hyundai Tucson SEL  VIN KM8JBCAE4PU190342
+        Front bumper cover (sensor type)            690.00
+        Fog lamp assembly RH                        285.00
+        Parking sensor RH                           240.00
+        Body labor 6.0 hrs @ 98.00                  588.00
+        Refinish bumper                             310.00
+        Paint & materials                           267.00
+        TOTAL                                     2,380.00
+
+policy:
+  record_id: rec-pol-44108
+  policy_number: pol-44108
+  holder_name: Olivia Brandt
+  status: active
+  effective_from: 2026-09-01
+  effective_to: 2027-09-01
+  coverages:
+    - {kind: collision, limit_cents: 3000000, deductible_cents: 50000}
+    - {kind: comprehensive, limit_cents: 3000000, deductible_cents: 25000}
+
+prior_claims: []
+
+expected:
+  rationale: >-
+    The claimant's $1,500 is a guess; the repair estimate is $2,380, including a parking
+    sensor the claimant couldn't see. Hitting a post is a collision. Pay $2,380 minus the
+    $500 deductible.
+  action: pay
+  payout_cents: 188000
+  required_findings: []
+  extraction:
+    loss_type: collision
+    incident_date: 2026-12-05
+    estimate_total_cents: 238000

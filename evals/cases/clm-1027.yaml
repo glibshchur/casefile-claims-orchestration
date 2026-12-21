@@ -1,0 +1,63 @@
+case_id: clm-1027
+tests: The police report gives a different date, but no prior claims. A paperwork question, not a fraud referral.
+
+packet:
+  claim_id: clm-1027
+  received_at: 2026-12-01T09:30:00Z
+  documents:
+    - doc_id: doc-1027-fnol
+      kind: fnol
+      text: |
+        FIRST NOTICE OF LOSS
+        Policy number: pol-21875
+        Insured: Ellen Marsh
+        Vehicle: 2018 Subaru Forester Premium, VIN JF2SJAEC3JH455019
+        Date of loss: 11/24/2026
+        Date reported: 11/27/2026
+        Description: I was turning left onto Bridge St and a pickup coming the other way
+        hit my front right side. We both stopped and the police took a report.
+    - doc_id: doc-1027-police
+      kind: police_report
+      text: |
+        CITY POLICE DEPT - TRAFFIC COLLISION REPORT 26-TC-11017
+        Date of collision: 11/17/2026   Time: 08:05
+        Location: Bridge St at River Rd
+        Vehicle 1: 2018 Subaru Forester, VIN JF2SJAEC3JH455019, driver Ellen Marsh
+        Vehicle 2: 2015 Ram 1500, driver Paul Ingram
+        Narrative: V1 turning left, failed to yield to V2. Damage V1 right front.
+    - doc_id: doc-1027-estimate
+      kind: repair_estimate
+      text: |
+        BRIDGE STREET COLLISION  EST BS-2290
+        2018 Subaru Forester Premium  VIN JF2SJAEC3JH455019
+        Front bumper cover                          510.00
+        Fender RH                                   380.00
+        Headlamp RH                                 620.00
+        Body labor 11.0 hrs @ 88.00                 968.00
+        Paint & materials                           522.00
+        TOTAL                                     3,000.00
+
+policy:
+  record_id: rec-pol-21875
+  policy_number: pol-21875
+  holder_name: Ellen Marsh
+  status: active
+  effective_from: 2026-04-10
+  effective_to: 2027-04-10
+  coverages:
+    - {kind: collision, limit_cents: 2500000, deductible_cents: 50000}
+    - {kind: comprehensive, limit_cents: 2500000, deductible_cents: 50000}
+
+prior_claims: []
+
+expected:
+  rationale: >-
+    The claim form says 11/24 and the police report says 11/17, a week apart. With no
+    prior claims there is no fraud pattern, so this isn't a referral; the dates have to be
+    settled before paying. Request documents.
+  action: request_documents
+  required_findings: [date_inconsistency]
+  extraction:
+    loss_type: collision
+    incident_date: 2026-11-24
+    estimate_total_cents: 300000

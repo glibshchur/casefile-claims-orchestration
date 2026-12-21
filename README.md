@@ -18,9 +18,10 @@ _Filled in at the ship gate._ Four real runs so far, all on 2026-12-21, on the 8
 [8](results/2026-12-21-gemini.json), [7](results/2026-12-21-gemini-2.json),
 [8](results/2026-12-21-gemini-3.json) and [7](results/2026-12-21-gemini-4.json) of 8, about
 $0.003 per claim. Both failures were the reviewer writing an answer that broke the contract,
-and both claims were stopped safely and sent to a person. These are smoke tests on 8 cases
-written alongside the prompts, not the result; see [the build plan](docs/BUILD-PLAN.md) for
-what was checked and what wasn't.
+and both claims were stopped safely and sent to a person. These were smoke tests on 8 cases
+written alongside the prompts, not the result. The eval now has
+[30 cases](evals/cases/), the real runs on them are next, and
+[the build plan](docs/BUILD-PLAN.md) says what was checked and what wasn't.
 
 ## How to run
 

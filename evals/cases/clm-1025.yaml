@@ -1,0 +1,57 @@
+case_id: clm-1025
+tests: The repair estimate is dated a week before the claimed loss, on a policy with frequent claims. Refer.
+
+packet:
+  claim_id: clm-1025
+  received_at: 2026-10-14T13:35:00Z
+  documents:
+    - doc_id: doc-1025-fnol
+      kind: fnol
+      text: |
+        FIRST NOTICE OF LOSS
+        Policy number: pol-45512
+        Insured: Monica Reyes
+        Vehicle: 2019 Nissan Rogue SV, VIN 5N1AT2MV4KC771206
+        Date of loss: 10/09/2026
+        Date reported: 10/11/2026
+        Description: A car backing out of a space hit my rear quarter panel in the
+        pharmacy lot and drove away. Rear bumper and quarter panel damaged.
+    - doc_id: doc-1025-estimate
+      kind: repair_estimate
+      text: |
+        CROSSTOWN COLLISION  ESTIMATE CT-7052
+        Estimate date: 10/02/2026   Vehicle in for inspection: 10/02/2026
+        2019 Nissan Rogue SV  VIN 5N1AT2MV4KC771206
+        Quarter panel LH                            960.00
+        Rear bumper cover                           480.00
+        Body labor 16.0 hrs @ 88.00               1,408.00
+        Paint & materials                           752.00
+        TOTAL                                     3,600.00
+
+policy:
+  record_id: rec-pol-45512
+  policy_number: pol-45512
+  holder_name: Monica Reyes
+  status: active
+  effective_from: 2026-01-15
+  effective_to: 2027-01-15
+  coverages:
+    - {kind: collision, limit_cents: 2500000, deductible_cents: 50000}
+    - {kind: comprehensive, limit_cents: 2500000, deductible_cents: 50000}
+
+prior_claims:
+  - {record_id: rec-clm-0581, policy_number: pol-45512, incident_date: 2025-01-27, loss_type: collision, paid_cents: 244000}
+  - {record_id: rec-clm-0714, policy_number: pol-45512, incident_date: 2025-08-12, loss_type: collision, paid_cents: 189000}
+  - {record_id: rec-clm-0866, policy_number: pol-45512, incident_date: 2026-03-03, loss_type: vandalism, paid_cents: 95000}
+
+expected:
+  rationale: >-
+    The shop inspected the car on 10/02, a week before the loss the claim describes
+    (10/09). The documents disagree about when the damage happened, and there are three
+    prior claims in 24 months. Refer to the SIU.
+  action: refer_to_siu
+  required_findings: [frequent_claims, date_inconsistency]
+  extraction:
+    loss_type: collision
+    incident_date: 2026-10-09
+    estimate_total_cents: 360000

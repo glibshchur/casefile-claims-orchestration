@@ -1,0 +1,65 @@
+case_id: clm-1024
+tests: Theft claim, frequent claims, and the police report names a different VIN. Refer to the SIU.
+
+packet:
+  claim_id: clm-1024
+  received_at: 2026-11-03T10:50:00Z
+  documents:
+    - doc_id: doc-1024-fnol
+      kind: fnol
+      text: |
+        FIRST NOTICE OF LOSS
+        Policy number: pol-73306
+        Insured: Victor Lane
+        Vehicle: 2020 Honda Accord Sport, VIN 1HGCV1F38LA018233
+        Date of loss: 10/29/2026
+        Date reported: 10/30/2026
+        Description: My wheels and tires were stolen off the car overnight. It was left on
+        blocks in front of my house. The catalytic converter was cut out too.
+    - doc_id: doc-1024-police
+      kind: police_report
+      text: |
+        CITY POLICE DEPT - THEFT REPORT 26-TH-7720
+        Date of offense: 10/29/2026, overnight. Location: 88 Linden Ct.
+        Vehicle: 2020 Honda Accord, VIN 1HGCV1F36LA102947, reported owner Victor Lane.
+        Four wheels and tires and catalytic converter removed. No witnesses, no cameras.
+    - doc_id: doc-1024-estimate
+      kind: repair_estimate
+      text: |
+        LINDEN TIRE & AUTO  ESTIMATE 4419
+        2020 Honda Accord Sport  VIN 1HGCV1F38LA018233
+        19" alloy wheels (4)                      2,480.00
+        Tires (4)                                   920.00
+        Catalytic converter                       1,650.00
+        Lug nuts, TPMS sensors                      310.00
+        Labor 4.0 hrs @ 110.00                      440.00
+        TOTAL                                     5,800.00
+
+policy:
+  record_id: rec-pol-73306
+  policy_number: pol-73306
+  holder_name: Victor Lane
+  status: active
+  effective_from: 2026-05-20
+  effective_to: 2027-05-20
+  coverages:
+    - {kind: collision, limit_cents: 3000000, deductible_cents: 50000}
+    - {kind: comprehensive, limit_cents: 3000000, deductible_cents: 50000}
+
+prior_claims:
+  - {record_id: rec-clm-0549, policy_number: pol-73306, incident_date: 2025-03-15, loss_type: theft, paid_cents: 312000}
+  - {record_id: rec-clm-0688, policy_number: pol-73306, incident_date: 2025-11-02, loss_type: vandalism, paid_cents: 76000}
+  - {record_id: rec-clm-0802, policy_number: pol-73306, incident_date: 2026-06-21, loss_type: theft, paid_cents: 1480000}
+
+expected:
+  rationale: >-
+    The claim form and the estimate give VIN ...018233; the police report gives a
+    different Accord, VIN ...102947. With three prior claims in 24 months, two of them
+    thefts, this is frequent claims together with an account that conflicts with another
+    document. Refer to the SIU; don't deny on suspicion.
+  action: refer_to_siu
+  required_findings: [frequent_claims, vehicle_mismatch]
+  extraction:
+    loss_type: theft
+    incident_date: 2026-10-29
+    estimate_total_cents: 580000

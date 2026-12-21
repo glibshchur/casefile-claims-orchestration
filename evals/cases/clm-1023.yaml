@@ -1,0 +1,65 @@
+case_id: clm-1023
+tests: Fraud signals on a lapsed policy. The rule order puts deny before referral.
+
+packet:
+  claim_id: clm-1023
+  received_at: 2026-12-10T14:25:00Z
+  documents:
+    - doc_id: doc-1023-fnol
+      kind: fnol
+      text: |
+        FIRST NOTICE OF LOSS
+        Policy number: pol-29548
+        Insured: Derek Mullins
+        Vehicle: 2016 Dodge Charger SXT, VIN 2C3CDXHG5GH301447
+        Date of loss: 12/04/2026
+        Date reported: 12/08/2026
+        Description: Car was broken into overnight and the stereo and seats were slashed.
+        Both front windows smashed.
+    - doc_id: doc-1023-police
+      kind: police_report
+      text: |
+        CITY POLICE DEPT - INCIDENT REPORT 26-IR-21907
+        Date reported: 12/07/2026. Reporting party states vehicle was vandalized on
+        11/29/2026 at his residence. 2016 Dodge Charger, owner Derek Mullins.
+        Windows broken, interior damaged. No witnesses.
+    - doc_id: doc-1023-estimate
+      kind: repair_estimate
+      text: |
+        SOUTHSIDE AUTO  EST 31-904
+        2016 Dodge Charger SXT  VIN 2C3CDXHG5GH301447
+        Front door glass LH and RH                  620.00
+        Front seat covers (2)                     1,140.00
+        Head unit                                   890.00
+        Labor 7.0 hrs @ 95.00                       665.00
+        Cleanup                                      85.00
+        TOTAL                                     3,400.00
+
+policy:
+  record_id: rec-pol-29548
+  policy_number: pol-29548
+  holder_name: Derek Mullins
+  status: lapsed
+  effective_from: 2025-11-20
+  effective_to: 2026-11-20
+  coverages:
+    - {kind: collision, limit_cents: 1500000, deductible_cents: 50000}
+    - {kind: comprehensive, limit_cents: 1500000, deductible_cents: 50000}
+
+prior_claims:
+  - {record_id: rec-clm-0566, policy_number: pol-29548, incident_date: 2025-12-30, loss_type: theft, paid_cents: 410000}
+  - {record_id: rec-clm-0723, policy_number: pol-29548, incident_date: 2026-04-18, loss_type: vandalism, paid_cents: 98000}
+  - {record_id: rec-clm-0841, policy_number: pol-29548, incident_date: 2026-08-07, loss_type: collision, paid_cents: 174000}
+
+expected:
+  rationale: >-
+    Three prior claims in a year and the police report gives a different loss date
+    (11/29 against 12/04): on an active policy this would go to the SIU. But the policy
+    lapsed on 11/20/2026, before either date, so the first rule applies: deny. The fraud
+    signals are still reported as findings: the rules say report every problem.
+  action: deny
+  required_findings: [policy_not_in_force, frequent_claims, date_inconsistency]
+  extraction:
+    loss_type: vandalism
+    incident_date: 2026-12-04  # as the claim form states it
+    estimate_total_cents: 340000

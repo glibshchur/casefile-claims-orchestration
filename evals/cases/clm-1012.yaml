@@ -1,0 +1,53 @@
+case_id: clm-1012
+tests: Glass only. A cracked windshield, paid under comprehensive. Short, plain packet.
+
+packet:
+  claim_id: clm-1012
+  received_at: 2026-11-12T08:15:00Z
+  documents:
+    - doc_id: doc-1012-fnol
+      kind: fnol
+      text: |
+        FIRST NOTICE OF LOSS
+        Policy number: pol-77105
+        Insured: Marcus Bell
+        Vehicle: 2019 Ford F-150 XLT, VIN 1FTEW1EP4KFA77310
+        Date of loss: 11/10/2026
+        Date reported: 11/11/2026
+        Description: A rock from a gravel truck on I-70 hit the windshield. The crack is
+        now about 14 inches across the driver's side. No other damage.
+    - doc_id: doc-1012-estimate
+      kind: repair_estimate
+      text: |
+        SAFEVIEW AUTO GLASS  QUOTE 31877
+        2019 Ford F-150 XLT  VIN 1FTEW1EP4KFA77310
+        Windshield, OEM, with rain sensor bracket   612.00
+        Moulding and adhesive kit                    48.00
+        Camera recalibration (lane assist)          180.00
+        Labor                                       120.00
+        TOTAL                                       960.00
+
+policy:
+  record_id: rec-pol-77105
+  policy_number: pol-77105
+  holder_name: Marcus Bell
+  status: active
+  effective_from: 2026-02-20
+  effective_to: 2027-02-20
+  coverages:
+    - {kind: collision, limit_cents: 3500000, deductible_cents: 100000}
+    - {kind: comprehensive, limit_cents: 3500000, deductible_cents: 10000}
+
+prior_claims: []
+
+expected:
+  rationale: >-
+    Glass damage is comprehensive, with a $100 deductible. The estimate includes the
+    camera recalibration, which is part of replacing this windshield. Pay $960 minus $100.
+  action: pay
+  payout_cents: 86000
+  required_findings: []
+  extraction:
+    loss_type: glass
+    incident_date: 2026-11-10
+    estimate_total_cents: 96000

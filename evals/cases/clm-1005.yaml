@@ -64,4 +64,5 @@ expected:
   required_findings: [frequent_claims, date_inconsistency]
   extraction:
     loss_type: collision
+    incident_date: 2026-11-20  # as the claim form states it; the conflict is a finding
     estimate_total_cents: 498000

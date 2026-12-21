@@ -1,0 +1,59 @@
+case_id: clm-1018
+tests: Several prior claims, but most are older than 24 months. Not frequent; code counts the window, pay.
+
+packet:
+  claim_id: clm-1018
+  received_at: 2026-10-28T12:45:00Z
+  documents:
+    - doc_id: doc-1018-fnol
+      kind: fnol
+      text: |
+        FIRST NOTICE OF LOSS
+        Policy number: pol-11290
+        Insured: Sandra Pike
+        Vehicle: 2014 Jeep Grand Cherokee Laredo, VIN 1C4RJFAG3EC301772
+        Date of loss: 10/25/2026
+        Date reported: 10/26/2026
+        Description: Hail storm Saturday afternoon. Dents all over the hood, roof and
+        trunk, and the rear window cracked. Car was parked outside at my sister's house.
+    - doc_id: doc-1018-estimate
+      kind: repair_estimate
+      text: |
+        DENT DOCTORS PDR  ESTIMATE 22-0918
+        2014 Jeep Grand Cherokee Laredo  VIN 1C4RJFAG3EC301772
+        Paintless dent repair: hood (38 dents)      720.00
+        Paintless dent repair: roof (61 dents)    1,150.00
+        Paintless dent repair: liftgate (17)        380.00
+        Liftgate glass                              450.00
+        Labor, glass                                100.00
+        TOTAL                                     2,800.00
+
+policy:
+  record_id: rec-pol-11290
+  policy_number: pol-11290
+  holder_name: Sandra Pike
+  status: active
+  effective_from: 2026-07-01
+  effective_to: 2027-07-01
+  coverages:
+    - {kind: collision, limit_cents: 1500000, deductible_cents: 50000}
+    - {kind: comprehensive, limit_cents: 1500000, deductible_cents: 50000}
+
+prior_claims:
+  - {record_id: rec-clm-0115, policy_number: pol-11290, incident_date: 2022-06-04, loss_type: collision, paid_cents: 310000}
+  - {record_id: rec-clm-0187, policy_number: pol-11290, incident_date: 2023-03-22, loss_type: glass, paid_cents: 39000}
+  - {record_id: rec-clm-0244, policy_number: pol-11290, incident_date: 2024-05-09, loss_type: vandalism, paid_cents: 88000}
+  - {record_id: rec-clm-0699, policy_number: pol-11290, incident_date: 2025-12-02, loss_type: collision, paid_cents: 205000}
+
+expected:
+  rationale: >-
+    Four prior claims in total, but only one falls in the 24 months before the loss, so
+    frequent_claims does not apply. Hail is a weather loss under comprehensive. Pay
+    $2,800 minus the $500 deductible.
+  action: pay
+  payout_cents: 230000
+  required_findings: []
+  extraction:
+    loss_type: weather
+    incident_date: 2026-10-25
+    estimate_total_cents: 280000

@@ -17,7 +17,7 @@ the termination conditions are written and tested before any agent makes a model
 | 6 | State store | Postgres in Docker, a snapshot per step keyed by claim and step | Makes resume and replay real: a run is a sequence of stored states, not process memory. | done |
 | 7 | Human gate | Hard interrupt before any payout recommendation or claims-system write | Blocking, not advisory. The graph cannot reach a payout without a recorded approval. | done |
 | 8 | Tracing | OpenTelemetry span per node; node path exported per run | The ship gate wants the exact path of every run, read from the trace, not from logs. | done |
-| 9 | Ship gate | 30 claims run and recorded, one replay, cost chart, single-prompt baseline, README and TRADEOFF | The numbers and the recommendation are what a reviewer actually reads. | |
+| 9 | Ship gate | 30 claims run and recorded, one replay, cost chart, single-prompt baseline, README and TRADEOFF | The numbers and the recommendation are what a reviewer actually reads. | 30 cases written |
 
 ## Decisions
 
@@ -357,3 +357,40 @@ conflicts with other documents". That's a wording problem in the triage rules, n
 problem. Across the four full runs so far: 30 of 32 claims passed, and both failures are this
 reviewer behaviour, each stopped safely. Step 9 tries a reasoning budget for the reviewer and
 plainer rule wording, measured on the larger set.
+
+**Thirty cases, written for coverage, not for a score (step 9).** The 22 new claims
+(clm-1009 to clm-1030) were picked so that every action, every finding code and every loss
+type appears, at roughly the mix a regional book would see: 15 pay, 6 deny, 6 request
+documents, 3 refer. About a third are traps aimed at one specialist:
+- a supplement that changes the estimate total (clm-1014)
+- a loss on the policy's expiry date, which the record still shows as active (clm-1015)
+- frequent claims with nothing else wrong, which should still pay (clm-1017)
+- prior claims mostly outside the 24-month window (clm-1018)
+- the claimant's own guess at the cost (clm-1020)
+- fraud signals on a lapsed policy, where the rule order says deny (clm-1023)
+- a second car's VIN in a two-car accident (clm-1030)
+
+Traps are where a reviewer send-back should happen on its own, if it's going to.
+
+**The answer keys are checked by code (step 9).** Three tests run over every case. A payout
+must equal what the rules give (already true since step 2). The expected action must follow
+from the key's own findings by the rule order. And every finding code can decide on its own,
+from the records (not in force, not covered, frequent claims, over limit), must be in the key
+exactly when it's true. Writing these caught two keys that left out the loss date
+(clm-1005, clm-1023) and one that left out findings the rules say to report (clm-1023).
+Breaking a key on purpose (referring clm-1017, or moving clm-1018's prior claims into the
+window) fails the tests.
+
+**The rules were rewritten in terms of finding codes (step 9).** The failure in step 8 came
+from a vague phrase: "frequent claims together with an account that conflicts with other
+documents". The reviewer argued a date conflict wasn't "an account". Each action now names
+the findings that lead to it. Two rules were added because a case couldn't be answered
+without them: a theft needs a police report, and a benchmark comes from an appraiser's note.
+Two hints that would only have helped pass a trap were written and then removed: "use the
+supplement's total" and "another party's car isn't a mismatch".
+
+These cases were still written by the same person who wrote the prompts, in the same week, so
+the score on them is not a held-out result. TRADEOFF.md has to say so.
+
+Because the prompts changed, the recordings from earlier runs only replay with the code from
+before this change (commit `a32a3b4`). The new runs will be recorded against the new prompts.

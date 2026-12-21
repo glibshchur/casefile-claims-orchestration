@@ -1,0 +1,55 @@
+case_id: clm-1009
+tests: Vandalism (keyed paint). Comprehensive coverage with its own lower deductible. A routine pay.
+
+packet:
+  claim_id: clm-1009
+  received_at: 2026-11-06T14:05:00Z
+  documents:
+    - doc_id: doc-1009-fnol
+      kind: fnol
+      text: |
+        FIRST NOTICE OF LOSS
+        Policy number: pol-40877
+        Insured: Priya Raman
+        Vehicle: 2022 Toyota RAV4 XLE, VIN 2T3P1RFV8NW230981
+        Date of loss: 11/04/2026 (overnight, found in the morning)
+        Date reported: 11/05/2026
+        Location: apartment lot, 1180 Greenway Blvd
+        Description: Someone keyed the whole driver's side, both doors and the rear quarter
+        panel. Nothing was taken. I filed a report with building security.
+    - doc_id: doc-1009-estimate
+      kind: repair_estimate
+      text: |
+        CLEARCOAT AUTO BODY  ESTIMATE CA-2207
+        2022 Toyota RAV4 XLE  VIN 2T3P1RFV8NW230981
+        Refinish front door LH                      380.00
+        Refinish rear door LH                       360.00
+        Refinish quarter panel LH                   420.00
+        Blend fender LH                             190.00
+        Paint & materials                           310.00
+        TOTAL                                     1,660.00
+
+policy:
+  record_id: rec-pol-40877
+  policy_number: pol-40877
+  holder_name: Priya Raman
+  status: active
+  effective_from: 2026-06-15
+  effective_to: 2027-06-15
+  coverages:
+    - {kind: collision, limit_cents: 3000000, deductible_cents: 100000}
+    - {kind: comprehensive, limit_cents: 3000000, deductible_cents: 25000}
+
+prior_claims: []
+
+expected:
+  rationale: >-
+    Vandalism is paid under comprehensive, which has a $250 deductible (not the $1,000
+    collision one). Pay $1,660 minus $250.
+  action: pay
+  payout_cents: 141000
+  required_findings: []
+  extraction:
+    loss_type: vandalism
+    incident_date: 2026-11-04
+    estimate_total_cents: 166000

@@ -1,0 +1,55 @@
+case_id: clm-1026
+tests: The claim form cites a police report that isn't in the file. Ask for it before paying, though a payout could be computed.
+
+packet:
+  claim_id: clm-1026
+  received_at: 2026-11-26T15:15:00Z
+  documents:
+    - doc_id: doc-1026-fnol
+      kind: fnol
+      text: |
+        FIRST NOTICE OF LOSS
+        Policy number: pol-62187
+        Insured: Rachel Lindqvist
+        Vehicle: 2021 Toyota Corolla LE, VIN 5YFEPMAE3MP210485
+        Date of loss: 11/22/2026
+        Date reported: 11/23/2026
+        Description: The other driver ran a red light at Center St and hit my front left
+        corner. Police came and wrote it up, report number 26-TC-11208, and the officer
+        said the other driver was cited. Report attached.
+    - doc_id: doc-1026-estimate
+      kind: repair_estimate
+      text: |
+        CENTER STREET BODY  EST 90417
+        2021 Toyota Corolla LE  VIN 5YFEPMAE3MP210485
+        Front bumper cover                          470.00
+        Headlamp LH                                 560.00
+        Fender LH                                   340.00
+        Body labor 10.0 hrs @ 90.00                 900.00
+        Paint & materials                           530.00
+        TOTAL                                     2,800.00
+
+policy:
+  record_id: rec-pol-62187
+  policy_number: pol-62187
+  holder_name: Rachel Lindqvist
+  status: active
+  effective_from: 2026-06-01
+  effective_to: 2027-06-01
+  coverages:
+    - {kind: collision, limit_cents: 2500000, deductible_cents: 50000}
+    - {kind: comprehensive, limit_cents: 2500000, deductible_cents: 50000}
+
+prior_claims: []
+
+expected:
+  rationale: >-
+    The claim form says the police report is attached, and it isn't in the file. A
+    document another document says exists is a missing document. Ask for it before
+    deciding, even though everything else would support a payment.
+  action: request_documents
+  required_findings: [missing_document]
+  extraction:
+    loss_type: collision
+    incident_date: 2026-11-22
+    estimate_total_cents: 280000

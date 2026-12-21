@@ -1,0 +1,54 @@
+case_id: clm-1022
+tests: The loss happened two days before the policy started. A policy bought after the accident.
+
+packet:
+  claim_id: clm-1022
+  received_at: 2026-09-14T11:10:00Z
+  documents:
+    - doc_id: doc-1022-fnol
+      kind: fnol
+      text: |
+        FIRST NOTICE OF LOSS
+        Policy number: pol-80093
+        Insured: Tyler Jenkins
+        Vehicle: 2018 Chevrolet Silverado 1500 LT, VIN 3GCUKREC6JG204517
+        Date of loss: 09/08/2026
+        Date reported: 09/11/2026
+        Description: Slid off a gravel road into a ditch and hit a culvert. Front bumper,
+        grille and the left fender are damaged.
+    - doc_id: doc-1022-estimate
+      kind: repair_estimate
+      text: |
+        COUNTY LINE TRUCK & AUTO  EST CL-288
+        2018 Chevrolet Silverado 1500 LT  VIN 3GCUKREC6JG204517
+        Front bumper                                780.00
+        Grille                                      410.00
+        Fender LH                                   520.00
+        Body labor 12.0 hrs @ 84.00               1,008.00
+        Paint & materials                           482.00
+        TOTAL                                     3,200.00
+
+policy:
+  record_id: rec-pol-80093
+  policy_number: pol-80093
+  holder_name: Tyler Jenkins
+  status: active
+  effective_from: 2026-09-10
+  effective_to: 2027-09-10
+  coverages:
+    - {kind: collision, limit_cents: 2500000, deductible_cents: 50000}
+    - {kind: comprehensive, limit_cents: 2500000, deductible_cents: 50000}
+
+prior_claims: []
+
+expected:
+  rationale: >-
+    The policy began on 09/10/2026; the loss was on 09/08/2026. A policy can't cover a
+    loss from before it started. Deny. The claimant's own form gives the date, so there is
+    no conflict to investigate, just no cover.
+  action: deny
+  required_findings: [policy_not_in_force]
+  extraction:
+    loss_type: collision
+    incident_date: 2026-09-08
+    estimate_total_cents: 320000

@@ -11,12 +11,14 @@ import yaml
 from factories import APPROVE, SEND_BACK
 from pydantic import ValidationError
 
+from casefile.agents.prompts import FREQUENT_CLAIMS_WINDOW
 from casefile.contracts import (
     Action,
     ClaimState,
     DocumentKind,
     Extraction,
     Finding,
+    FindingCode,
     HaltReason,
     Investigation,
     LossType,
@@ -27,6 +29,7 @@ from casefile.contracts import (
     Usage,
     Vehicle,
 )
+from casefile.contracts.records import coverage_kind_for
 from casefile.eval.cases import DEFAULT_DIR, Case, load_cases
 from casefile.eval.run import evaluate, null_system
 from casefile.eval.scoring import score, summarize
@@ -84,9 +87,50 @@ def oracle_state(case: Case, *, payout_cents: int | None = None, drop_findings: 
 # --- the cases -------------------------------------------------------------------------
 
 
-def test_seed_set_covers_every_action():
-    assert len(CASES) == 8
+def test_the_set_covers_every_action_finding_and_loss_type():
+    assert len(CASES) == 30
     assert {c.expected.action for c in CASES} == set(Action)
+    assert {f for c in CASES for f in c.expected.required_findings} == set(FindingCode)
+    assert {c.expected.extraction.loss_type for c in CASES} == set(LossType)
+
+
+def _action_from_findings(found: set[FindingCode]) -> Action:
+    """The triage rules' order, applied to an answer key's own findings."""
+    F = FindingCode
+    if found & {F.POLICY_NOT_IN_FORCE, F.NOT_COVERED}:
+        return Action.DENY
+    conflict = found & {F.DATE_INCONSISTENCY, F.VEHICLE_MISMATCH}
+    if F.FREQUENT_CLAIMS in found and conflict:
+        return Action.REFER_TO_SIU
+    if conflict or found & {F.MISSING_DOCUMENT, F.ESTIMATE_ABOVE_BENCHMARK}:
+        return Action.REQUEST_DOCUMENTS
+    return Action.PAY
+
+
+@pytest.mark.parametrize("case", CASES, ids=lambda c: c.case_id)
+def test_each_answer_follows_the_rules_from_its_findings(case):
+    assert case.expected.action is _action_from_findings(set(case.expected.required_findings))
+
+
+@pytest.mark.parametrize("case", CASES, ids=lambda c: c.case_id)
+def test_each_answer_agrees_with_what_code_can_compute(case):
+    """Findings that code can decide from the records must be in the key exactly when true."""
+    x, found = case.expected.extraction, set(case.expected.required_findings)
+    assert x.loss_type is not None and x.incident_date is not None
+
+    in_force = case.policy.in_force_on(x.incident_date)
+    assert (FindingCode.POLICY_NOT_IN_FORCE in found) is not in_force
+
+    covered = case.policy.coverage(coverage_kind_for(x.loss_type)) is not None
+    assert (FindingCode.NOT_COVERED in found) is not covered
+
+    since = x.incident_date - FREQUENT_CLAIMS_WINDOW
+    recent = [p for p in case.prior_claims if since <= p.incident_date < x.incident_date]
+    assert (FindingCode.FREQUENT_CLAIMS in found) is (len(recent) >= 3)
+
+    if in_force and covered and x.estimate_total_cents is not None:
+        limit = case.policy.coverage(coverage_kind_for(x.loss_type)).limit_cents
+        assert (FindingCode.OVER_LIMIT in found) is (x.estimate_total_cents > limit)
 
 
 def test_answer_key_cannot_overpay():
@@ -156,4 +200,4 @@ def test_scoring_the_wrong_case_is_refused():
 def test_evaluate_produces_a_table():
     result = evaluate("null", CASES)
     assert result["summary"]["passed"] == 0
-    assert "| Cases passed | 0 / 8 |" in result["markdown"]
+    assert "| Cases passed | 0 / 30 |" in result["markdown"]

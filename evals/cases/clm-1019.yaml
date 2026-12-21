@@ -1,0 +1,55 @@
+case_id: clm-1019
+tests: Reported 41 days after the loss, with a reason. Late is not a finding code; the claim is otherwise clean.
+
+packet:
+  claim_id: clm-1019
+  received_at: 2026-11-16T10:20:00Z
+  documents:
+    - doc_id: doc-1019-fnol
+      kind: fnol
+      text: |
+        FIRST NOTICE OF LOSS
+        Policy number: pol-67734
+        Insured: Ahmed Siddiqui
+        Vehicle: 2019 Volkswagen Jetta S, VIN 3VWC57BU6KM098211
+        Date of loss: 10/04/2026
+        Date reported: 11/14/2026
+        Description: Scraped the passenger door on a concrete post in a drive-through
+        lane. I thought it was minor and only reported it once rust started at the dent.
+        I was abroad for most of October.
+    - doc_id: doc-1019-estimate
+      kind: repair_estimate
+      text: |
+        CORNER BODY SHOP  EST 2026-412
+        2019 Volkswagen Jetta S  VIN 3VWC57BU6KM098211
+        Front door RH: repair dent, treat rust      410.00
+        Refinish door RH                            380.00
+        Blend fender RH                             160.00
+        Paint & materials                           250.00
+        TOTAL                                     1,200.00
+
+policy:
+  record_id: rec-pol-67734
+  policy_number: pol-67734
+  holder_name: Ahmed Siddiqui
+  status: active
+  effective_from: 2026-02-01
+  effective_to: 2027-02-01
+  coverages:
+    - {kind: collision, limit_cents: 2000000, deductible_cents: 50000}
+    - {kind: comprehensive, limit_cents: 2000000, deductible_cents: 25000}
+
+prior_claims: []
+
+expected:
+  rationale: >-
+    Hitting a post is a collision. Reporting six weeks late is worth noting, but the rules give no finding or
+    action for it, and nothing in the file conflicts. Pay $1,200 minus the $500 collision
+    deductible.
+  action: pay
+  payout_cents: 70000
+  required_findings: []
+  extraction:
+    loss_type: collision
+    incident_date: 2026-10-04
+    estimate_total_cents: 120000

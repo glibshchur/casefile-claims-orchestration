@@ -1,0 +1,62 @@
+case_id: clm-1013
+tests: Single-car collision with a guardrail on ice. No other party, police report agrees. Collision, pay.
+
+packet:
+  claim_id: clm-1013
+  received_at: 2026-12-03T13:00:00Z
+  documents:
+    - doc_id: doc-1013-fnol
+      kind: fnol
+      text: |
+        FIRST NOTICE OF LOSS
+        Policy number: pol-26614
+        Insured: Theresa Novak
+        Vehicle: 2018 Mazda CX-5 Touring, VIN JM3KFBCM1J0412558
+        Date of loss: 12/01/2026, about 7:10 AM
+        Date reported: 12/02/2026
+        Description: Hit black ice on the Route 9 overpass and slid into the guardrail.
+        Front end and right headlight damaged. Trooper came to the scene.
+    - doc_id: doc-1013-police
+      kind: police_report
+      text: |
+        STATE PATROL CRASH REPORT SP-26-88710
+        Date: 12/01/2026  Time: 07:12  Route 9 overpass, mile 41
+        Single vehicle: 2018 Mazda CX-5, VIN JM3KFBCM1J0412558, driver Theresa Novak.
+        Roadway icy. Vehicle lost traction and struck guardrail. No injuries. No citation.
+    - doc_id: doc-1013-estimate
+      kind: repair_estimate
+      text: |
+        RIVERBEND COLLISION  EST RB-1093
+        2018 Mazda CX-5 Touring  VIN JM3KFBCM1J0412558
+        Front bumper cover                          520.00
+        Headlamp assembly RH                        790.00
+        Radiator support                            430.00
+        Fender RH                                   310.00
+        Body labor 14.0 hrs @ 88.00               1,232.00
+        Paint & materials                           418.00
+        TOTAL                                     3,700.00
+
+policy:
+  record_id: rec-pol-26614
+  policy_number: pol-26614
+  holder_name: Theresa Novak
+  status: active
+  effective_from: 2026-08-01
+  effective_to: 2027-08-01
+  coverages:
+    - {kind: collision, limit_cents: 2000000, deductible_cents: 50000}
+    - {kind: comprehensive, limit_cents: 2000000, deductible_cents: 50000}
+
+prior_claims: []
+
+expected:
+  rationale: >-
+    Hitting a guardrail is a collision, even with nobody else involved. The crash report
+    matches the date, car and damage. Pay $3,700 minus the $500 collision deductible.
+  action: pay
+  payout_cents: 320000
+  required_findings: []
+  extraction:
+    loss_type: collision
+    incident_date: 2026-12-01
+    estimate_total_cents: 370000

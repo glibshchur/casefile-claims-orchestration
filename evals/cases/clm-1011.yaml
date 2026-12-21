@@ -1,0 +1,61 @@
+case_id: clm-1011
+tests: Storm drops a tree limb on the roof. Weather loss under comprehensive, with adjuster notes confirming it.
+
+packet:
+  claim_id: clm-1011
+  received_at: 2026-09-30T16:10:00Z
+  documents:
+    - doc_id: doc-1011-fnol
+      kind: fnol
+      text: |
+        FIRST NOTICE OF LOSS
+        Policy number: pol-18833
+        Insured: Hannah Weiss
+        Vehicle: 2020 Subaru Outback Premium, VIN 4S4BTAFC2L3194420
+        Date of loss: 09/27/2026
+        Date reported: 09/28/2026
+        Description: During the thunderstorm Sunday night a big oak limb came down on the
+        car in my driveway. Roof is dented in and the sunroof glass cracked.
+    - doc_id: doc-1011-notes
+      kind: adjuster_notes
+      text: |
+        Field inspection 09/29/2026. Roof crushed at center, sunroof glass cracked, limb
+        debris still in the rails. National Weather Service shows a severe thunderstorm
+        warning for the county on 09/27. Damage consistent with falling limb.
+    - doc_id: doc-1011-estimate
+      kind: repair_estimate
+      text: |
+        SUMMIT COLLISION  EST S-4471
+        2020 Subaru Outback  VIN 4S4BTAFC2L3194420
+        Roof panel                                1,240.00
+        Sunroof glass                               880.00
+        Roof rails (pair)                           320.00
+        Body labor 18.0 hrs @ 92.00               1,656.00
+        Refinish roof                               520.00
+        Paint & materials                           384.00
+        TOTAL                                     5,000.00
+
+policy:
+  record_id: rec-pol-18833
+  policy_number: pol-18833
+  holder_name: Hannah Weiss
+  status: active
+  effective_from: 2026-05-01
+  effective_to: 2027-05-01
+  coverages:
+    - {kind: collision, limit_cents: 4000000, deductible_cents: 100000}
+    - {kind: comprehensive, limit_cents: 4000000, deductible_cents: 50000}
+
+prior_claims: []
+
+expected:
+  rationale: >-
+    A falling limb in a storm is a weather loss, paid under comprehensive. The inspection
+    backs the account. Pay $5,000 minus the $500 comprehensive deductible.
+  action: pay
+  payout_cents: 450000
+  required_findings: []
+  extraction:
+    loss_type: weather
+    incident_date: 2026-09-27
+    estimate_total_cents: 500000

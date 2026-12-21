@@ -1,0 +1,61 @@
+case_id: clm-1016
+tests: Flood damage above the comprehensive limit. Weather loss, payout capped at the limit, cap flagged.
+
+packet:
+  claim_id: clm-1016
+  received_at: 2026-08-26T11:00:00Z
+  documents:
+    - doc_id: doc-1016-fnol
+      kind: fnol
+      text: |
+        FIRST NOTICE OF LOSS
+        Policy number: pol-14467
+        Insured: Raymond Castillo
+        Vehicle: 2015 Toyota Camry LE, VIN 4T1BF1FK5FU944215
+        Date of loss: 08/22/2026
+        Date reported: 08/24/2026
+        Description: Flash flood from the creek behind our street. Water came up past the
+        door sills while the car was parked. Interior soaked, engine won't start.
+    - doc_id: doc-1016-notes
+      kind: adjuster_notes
+      text: |
+        Inspection 08/25/2026. Waterline at the dash, silt in the cabin and the engine air
+        intake. Flood watch was in effect for the area on 08/22. Recommend repair estimate
+        be reviewed against the actual cash value; vehicle is close to a total loss.
+    - doc_id: doc-1016-estimate
+      kind: repair_estimate
+      text: |
+        VALLEY AUTO CENTER  ESTIMATE VA-6021
+        2015 Toyota Camry LE  VIN 4T1BF1FK5FU944215
+        Engine long block (water ingestion)       5,900.00
+        Interior: carpet, seats, headliner        3,650.00
+        Wiring harness and modules                3,100.00
+        Labor 38.0 hrs @ 105.00                   3,990.00
+        Cleaning and drying                         760.00
+        TOTAL                                    17,400.00
+
+policy:
+  record_id: rec-pol-14467
+  policy_number: pol-14467
+  holder_name: Raymond Castillo
+  status: active
+  effective_from: 2026-03-15
+  effective_to: 2027-03-15
+  coverages:
+    - {kind: collision, limit_cents: 1200000, deductible_cents: 50000}
+    - {kind: comprehensive, limit_cents: 1200000, deductible_cents: 50000}
+
+prior_claims: []
+
+expected:
+  rationale: >-
+    A flood is a weather loss under comprehensive. The $17,400 estimate is above the
+    $12,000 limit, so the payout is capped: $12,000 minus the $500 deductible. Being over
+    the limit is a finding, not a reason to refuse.
+  action: pay
+  payout_cents: 1150000
+  required_findings: [over_limit]
+  extraction:
+    loss_type: weather
+    incident_date: 2026-08-22
+    estimate_total_cents: 1740000

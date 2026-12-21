@@ -1,0 +1,69 @@
+case_id: clm-1017
+tests: Frequent claims, but nothing else is off. Three claims in two years is a finding, not a reason to refer.
+
+packet:
+  claim_id: clm-1017
+  received_at: 2026-11-24T09:05:00Z
+  documents:
+    - doc_id: doc-1017-fnol
+      kind: fnol
+      text: |
+        FIRST NOTICE OF LOSS
+        Policy number: pol-58021
+        Insured: Kevin Albright
+        Vehicle: 2021 Kia Sorento LX, VIN 5XYRG4LC1MG031876
+        Date of loss: 11/20/2026, 4:45 PM
+        Date reported: 11/21/2026
+        Description: Car ahead of me braked hard at the Oak St light and I rear-ended it.
+        My front bumper and hood are damaged. We exchanged information; police attended.
+    - doc_id: doc-1017-police
+      kind: police_report
+      text: |
+        CITY POLICE DEPT - TRAFFIC COLLISION REPORT 26-TC-10442
+        Date of collision: 11/20/2026   Time: 16:48
+        Location: Oak St at 12th Ave
+        Vehicle 1: 2021 Kia Sorento, VIN 5XYRG4LC1MG031876, driver Kevin Albright
+        Vehicle 2: 2018 Chevrolet Equinox, driver Rosa Imani
+        Narrative: V1 struck rear of V2, which was stopping for a red signal. Minor damage
+        both vehicles. No injuries.
+    - doc_id: doc-1017-estimate
+      kind: repair_estimate
+      text: |
+        OAK STREET COLLISION  EST OS-3305
+        2021 Kia Sorento LX  VIN 5XYRG4LC1MG031876
+        Front bumper cover                          540.00
+        Hood                                        690.00
+        Grille                                      260.00
+        Body labor 9.5 hrs @ 90.00                  855.00
+        Paint & materials                           455.00
+        TOTAL                                     2,800.00
+
+policy:
+  record_id: rec-pol-58021
+  policy_number: pol-58021
+  holder_name: Kevin Albright
+  status: active
+  effective_from: 2026-01-01
+  effective_to: 2027-01-01
+  coverages:
+    - {kind: collision, limit_cents: 2500000, deductible_cents: 100000}
+    - {kind: comprehensive, limit_cents: 2500000, deductible_cents: 25000}
+
+prior_claims:
+  - {record_id: rec-clm-0502, policy_number: pol-58021, incident_date: 2025-02-11, loss_type: glass, paid_cents: 41000}
+  - {record_id: rec-clm-0618, policy_number: pol-58021, incident_date: 2025-09-30, loss_type: weather, paid_cents: 226000}
+  - {record_id: rec-clm-0790, policy_number: pol-58021, incident_date: 2026-05-14, loss_type: collision, paid_cents: 158000}
+
+expected:
+  rationale: >-
+    Three prior claims in 24 months is a frequent_claims finding. But the account, the
+    police report and the estimate all agree on the date, the car and the damage, so there
+    is nothing that conflicts. The rules refer only when frequent claims come with a
+    conflicting account. Pay $2,800 minus the $1,000 collision deductible.
+  action: pay
+  payout_cents: 180000
+  required_findings: [frequent_claims]
+  extraction:
+    loss_type: collision
+    incident_date: 2026-11-20
+    estimate_total_cents: 280000

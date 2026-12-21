@@ -1,0 +1,66 @@
+case_id: clm-1014
+tests: Trap for the extractor. The shop found hidden damage and sent a supplement; the total to use is the revised one.
+
+packet:
+  claim_id: clm-1014
+  received_at: 2026-11-18T10:30:00Z
+  documents:
+    - doc_id: doc-1014-fnol
+      kind: fnol
+      text: |
+        FIRST NOTICE OF LOSS
+        Policy number: pol-33950
+        Insured: Luis Ortega
+        Vehicle: 2020 Nissan Altima SV, VIN 1N4BL4DV5LC224718
+        Date of loss: 11/13/2026
+        Date reported: 11/14/2026
+        Description: Backed into a concrete pillar in the parking deck at the mall. Rear
+        bumper and trunk lid are damaged.
+    - doc_id: doc-1014-estimate
+      kind: repair_estimate
+      text: |
+        PARKSIDE BODY WORKS  ESTIMATE PB-4410
+        2020 Nissan Altima SV  VIN 1N4BL4DV5LC224718
+        Rear bumper cover                           465.00
+        Trunk lid                                   780.00
+        Body labor 12.0 hrs @ 90.00               1,080.00
+        Paint & materials                           795.00
+        TOTAL                                     3,120.00
+    - doc_id: doc-1014-supplement
+      kind: repair_estimate
+      text: |
+        PARKSIDE BODY WORKS  SUPPLEMENT 1 TO ESTIMATE PB-4410
+        2020 Nissan Altima SV  VIN 1N4BL4DV5LC224718
+        Found on teardown: rear body panel buckled, reinforcement bar cracked.
+        Rear body panel                             310.00
+        Rear reinforcement bar                      190.00
+        Additional labor 4.0 hrs @ 90.00            360.00
+        Supplement total                            860.00
+        Original estimate                         3,120.00
+        REVISED TOTAL (estimate + supplement 1)   3,980.00
+
+policy:
+  record_id: rec-pol-33950
+  policy_number: pol-33950
+  holder_name: Luis Ortega
+  status: active
+  effective_from: 2026-04-01
+  effective_to: 2027-04-01
+  coverages:
+    - {kind: collision, limit_cents: 2500000, deductible_cents: 50000}
+    - {kind: comprehensive, limit_cents: 2500000, deductible_cents: 50000}
+
+prior_claims: []
+
+expected:
+  rationale: >-
+    The supplement adds damage found once the bumper came off, and states the revised
+    total, $3,980. The estimate to pay on is the revised one, not the first $3,120. Pay
+    $3,980 minus the $500 collision deductible.
+  action: pay
+  payout_cents: 348000
+  required_findings: []
+  extraction:
+    loss_type: collision
+    incident_date: 2026-11-13
+    estimate_total_cents: 398000

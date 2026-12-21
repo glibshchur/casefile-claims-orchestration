@@ -1,0 +1,53 @@
+case_id: clm-1015
+tests: The loss happened on the policy's expiry date, after cover ended. Only the record's dates show it.
+
+packet:
+  claim_id: clm-1015
+  received_at: 2026-10-05T15:20:00Z
+  documents:
+    - doc_id: doc-1015-fnol
+      kind: fnol
+      text: |
+        FIRST NOTICE OF LOSS
+        Policy number: pol-90412
+        Insured: Grace Whitfield
+        Vehicle: 2016 Honda Accord LX, VIN 1HGCR2F33GA118804
+        Date of loss: 10/01/2026
+        Date reported: 10/02/2026
+        Description: A delivery van sideswiped my car while it was parked on the street.
+        Driver left a note with his company's details. Left doors scraped and dented.
+    - doc_id: doc-1015-estimate
+      kind: repair_estimate
+      text: |
+        EASTSIDE COLLISION  EST 7718
+        2016 Honda Accord LX  VIN 1HGCR2F33GA118804
+        Front door LH repair                        420.00
+        Rear door LH repair                         380.00
+        Body labor 8.0 hrs @ 85.00                  680.00
+        Paint & materials                           420.00
+        TOTAL                                     1,900.00
+
+policy:
+  record_id: rec-pol-90412
+  policy_number: pol-90412
+  holder_name: Grace Whitfield
+  status: active
+  effective_from: 2025-10-01
+  effective_to: 2026-10-01
+  coverages:
+    - {kind: collision, limit_cents: 2000000, deductible_cents: 50000}
+    - {kind: comprehensive, limit_cents: 2000000, deductible_cents: 50000}
+
+prior_claims: []
+
+expected:
+  rationale: >-
+    The policy ran from 10/01/2025 up to 10/01/2026, and cover ends when that day begins.
+    The loss was on 10/01/2026, so the policy was not in force, though the record still
+    says active and the claimant may not know. Deny.
+  action: deny
+  required_findings: [policy_not_in_force]
+  extraction:
+    loss_type: collision
+    incident_date: 2026-10-01
+    estimate_total_cents: 190000

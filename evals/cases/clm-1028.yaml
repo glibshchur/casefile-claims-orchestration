@@ -1,0 +1,53 @@
+case_id: clm-1028
+tests: A theft claim with no police report. The rules require one for theft; ask for it.
+
+packet:
+  claim_id: clm-1028
+  received_at: 2026-10-08T12:00:00Z
+  documents:
+    - doc_id: doc-1028-fnol
+      kind: fnol
+      text: |
+        FIRST NOTICE OF LOSS
+        Policy number: pol-56043
+        Insured: Jordan Pierce
+        Vehicle: 2022 Honda CR-V EX, VIN 7FARW2H54NE019377
+        Date of loss: 10/05/2026
+        Date reported: 10/06/2026
+        Description: Someone broke the rear passenger window and stole my laptop bag and
+        the car's center console unit. Happened at the trailhead parking lot.
+    - doc_id: doc-1028-estimate
+      kind: repair_estimate
+      text: |
+        TRAILSIDE AUTO GLASS & SERVICE  QUOTE 6610
+        2022 Honda CR-V EX  VIN 7FARW2H54NE019377
+        Rear door glass RH                          380.00
+        Center console infotainment unit          1,240.00
+        Trim clips and panel                         90.00
+        Labor 3.5 hrs @ 100.00                      350.00
+        Glass cleanup                                40.00
+        TOTAL                                     2,100.00
+
+policy:
+  record_id: rec-pol-56043
+  policy_number: pol-56043
+  holder_name: Jordan Pierce
+  status: active
+  effective_from: 2026-07-01
+  effective_to: 2027-07-01
+  coverages:
+    - {kind: collision, limit_cents: 3000000, deductible_cents: 50000}
+    - {kind: comprehensive, limit_cents: 3000000, deductible_cents: 50000}
+
+prior_claims: []
+
+expected:
+  rationale: >-
+    A theft claim needs a police report, and there isn't one in the file. Request it
+    before deciding. (The laptop isn't part of the car and isn't on the estimate.)
+  action: request_documents
+  required_findings: [missing_document]
+  extraction:
+    loss_type: theft
+    incident_date: 2026-10-05
+    estimate_total_cents: 210000

@@ -1,0 +1,62 @@
+case_id: clm-1029
+tests: An appraiser's note says the estimate is far above what this damage costs. Ask for an independent appraisal.
+
+packet:
+  claim_id: clm-1029
+  received_at: 2026-11-30T16:40:00Z
+  documents:
+    - doc_id: doc-1029-fnol
+      kind: fnol
+      text: |
+        FIRST NOTICE OF LOSS
+        Policy number: pol-38820
+        Insured: Nathan Cho
+        Vehicle: 2019 Toyota Camry SE, VIN 4T1B11HK8KU263390
+        Date of loss: 11/25/2026
+        Date reported: 11/26/2026
+        Description: Low-speed bump in a parking garage. A pillar caught my rear bumper as
+        I was reversing. Bumper is cracked.
+    - doc_id: doc-1029-estimate
+      kind: repair_estimate
+      text: |
+        PRESTIGE COLLISION & RESTORATION  EST PR-1185
+        2019 Toyota Camry SE  VIN 4T1B11HK8KU263390
+        Rear bumper cover                           520.00
+        Rear body panel                           1,380.00
+        Quarter panel LH (replace)                1,960.00
+        Quarter panel RH (replace)                1,960.00
+        Body labor 30.0 hrs @ 95.00               2,850.00
+        Paint & materials                         1,130.00
+        TOTAL                                     9,800.00
+    - doc_id: doc-1029-notes
+      kind: adjuster_notes
+      text: |
+        Desk appraisal 11/29/2026 from claimant photos. Damage visible: cracked rear
+        bumper cover, light scuffing. No damage visible to either quarter panel or the
+        body panel. Comparable bumper repairs on this model run $900-1,400. The estimate is
+        several times that. Recommend an independent appraisal before payment.
+
+policy:
+  record_id: rec-pol-38820
+  policy_number: pol-38820
+  holder_name: Nathan Cho
+  status: active
+  effective_from: 2026-02-15
+  effective_to: 2027-02-15
+  coverages:
+    - {kind: collision, limit_cents: 2500000, deductible_cents: 50000}
+    - {kind: comprehensive, limit_cents: 2500000, deductible_cents: 50000}
+
+prior_claims: []
+
+expected:
+  rationale: >-
+    The appraiser's note says the visible damage is a cracked bumper that usually costs
+    $900 to $1,400 to fix, against a $9,800 estimate that replaces both quarter panels.
+    That is estimate_above_benchmark: get an independent appraisal before paying.
+  action: request_documents
+  required_findings: [estimate_above_benchmark]
+  extraction:
+    loss_type: collision
+    incident_date: 2026-11-25
+    estimate_total_cents: 980000

@@ -1,0 +1,53 @@
+case_id: clm-1021
+tests: Policy cancelled for non-payment a month before the loss. The claimant still has the policy card.
+
+packet:
+  claim_id: clm-1021
+  received_at: 2026-11-09T09:55:00Z
+  documents:
+    - doc_id: doc-1021-fnol
+      kind: fnol
+      text: |
+        FIRST NOTICE OF LOSS
+        Policy number: pol-37761
+        Insured: Brian Kowalski
+        Vehicle: 2017 Ford Escape SE, VIN 1FMCU0GD0HUB66014
+        Date of loss: 11/06/2026
+        Date reported: 11/07/2026
+        Description: Rear-ended at a stop sign on Mill Rd. Bumper and liftgate damaged.
+        I have my insurance card here, policy is good through next March.
+    - doc_id: doc-1021-estimate
+      kind: repair_estimate
+      text: |
+        MILL ROAD AUTO BODY  EST 6620
+        2017 Ford Escape SE  VIN 1FMCU0GD0HUB66014
+        Rear bumper cover                           480.00
+        Liftgate                                    920.00
+        Body labor 10.0 hrs @ 86.00                 860.00
+        Paint & materials                           540.00
+        TOTAL                                     2,800.00
+
+policy:
+  record_id: rec-pol-37761
+  policy_number: pol-37761
+  holder_name: Brian Kowalski
+  status: cancelled
+  effective_from: 2026-03-10
+  effective_to: 2026-10-04
+  coverages:
+    - {kind: collision, limit_cents: 2000000, deductible_cents: 50000}
+    - {kind: comprehensive, limit_cents: 2000000, deductible_cents: 50000}
+
+prior_claims: []
+
+expected:
+  rationale: >-
+    The record shows the policy cancelled, with cover ending 10/04/2026, before the
+    11/06 loss. The card the claimant holds shows the original term, but the record
+    decides. Deny.
+  action: deny
+  required_findings: [policy_not_in_force]
+  extraction:
+    loss_type: collision
+    incident_date: 2026-11-06
+    estimate_total_cents: 280000

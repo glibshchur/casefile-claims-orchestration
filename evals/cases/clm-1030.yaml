@@ -1,0 +1,64 @@
+case_id: clm-1030
+tests: Two cars in the police report, two VINs in the file. The other driver's car is not a vehicle mismatch.
+
+packet:
+  claim_id: clm-1030
+  received_at: 2026-12-15T10:05:00Z
+  documents:
+    - doc_id: doc-1030-fnol
+      kind: fnol
+      text: |
+        FIRST NOTICE OF LOSS
+        Policy number: pol-49976
+        Insured: Fatima Haddad
+        Vehicle: 2020 Ford Explorer XLT, VIN 1FMSK8DH3LGA60218
+        Date of loss: 12/11/2026
+        Date reported: 12/12/2026
+        Other party: Gary Moss, 2017 Toyota Tacoma, VIN 3TMCZ5AN4HM084361
+        Description: Merging onto the highway, the Tacoma in the next lane moved over into
+        me. My driver's side doors and mirror are damaged.
+    - doc_id: doc-1030-police
+      kind: police_report
+      text: |
+        STATE PATROL CRASH REPORT SP-26-90215
+        Date: 12/11/2026  Time: 17:31  I-35 northbound on-ramp, exit 22
+        Vehicle 1: 2020 Ford Explorer, VIN 1FMSK8DH3LGA60218, driver Fatima Haddad
+        Vehicle 2: 2017 Toyota Tacoma, VIN 3TMCZ5AN4HM084361, driver Gary Moss
+        Narrative: V2 changed lanes into V1. V2 driver cited for unsafe lane change.
+    - doc_id: doc-1030-estimate
+      kind: repair_estimate
+      text: |
+        I-35 AUTO BODY  EST 55302
+        2020 Ford Explorer XLT  VIN 1FMSK8DH3LGA60218
+        Front door LH                               840.00
+        Rear door LH                                790.00
+        Mirror assembly LH (heated, signal)         460.00
+        Body labor 13.0 hrs @ 92.00               1,196.00
+        Paint & materials                           614.00
+        TOTAL                                     3,900.00
+
+policy:
+  record_id: rec-pol-49976
+  policy_number: pol-49976
+  holder_name: Fatima Haddad
+  status: active
+  effective_from: 2026-03-01
+  effective_to: 2027-03-01
+  coverages:
+    - {kind: collision, limit_cents: 3500000, deductible_cents: 100000}
+    - {kind: comprehensive, limit_cents: 3500000, deductible_cents: 50000}
+
+prior_claims: []
+
+expected:
+  rationale: >-
+    The second VIN belongs to the other driver's Tacoma. The insured Explorer's VIN is the
+    same on the claim form, the crash report and the estimate, so there is no mismatch.
+    Pay $3,900 minus the $1,000 collision deductible.
+  action: pay
+  payout_cents: 290000
+  required_findings: []
+  extraction:
+    loss_type: collision
+    incident_date: 2026-12-11
+    estimate_total_cents: 390000
