@@ -18,7 +18,9 @@ in passing (clm-1001, clm-1009).
 from __future__ import annotations
 
 import json
-from datetime import timedelta
+import re
+from collections.abc import Mapping
+from datetime import date, timedelta
 
 from casefile.contracts import ClaimState, DateMeaning, Extraction, ReviewDecision, ReviewTarget
 from casefile.contracts.base import Contract
@@ -170,29 +172,58 @@ def computed_figures(state: ClaimState) -> str:
     recent = [c for c in state.prior_claims or () if window_start <= c.incident_date]
     lines.append(f"Prior claims in the 24 months before {x.incident_date}: {len(recent)}.")
     lines.append(f"Days from loss to report: {(x.reported_date - x.incident_date).days}.")
-    lines.extend(date_checks(x))
+    lines.extend(date_checks(x, {d.doc_id: d.text for d in state.packet.documents}))
     return "\n".join(f"- {line}" for line in lines)
 
 
-def date_checks(x: Extraction) -> list[str]:
+_SLASHED = re.compile(r"(?<![\d/])(\d{1,2})/(\d{1,2})(?:/(\d{4}|\d{2}))?(?![\d/])")
+_ISO = re.compile(r"(?<![\d-])(\d{4})-(\d{2})-(\d{2})(?![\d-])")
+
+
+def stated_in(text: str, day: date) -> bool:
+    """Does the document write this date? As 10/02/2026, 10/02/26, 10/02 or 2026-10-02.
+
+    A document number such as ``EST 2026-1187`` is none of those, which is the point: the
+    extractor once read that number as an estimate date.
+    """
+    for m in _SLASHED.finditer(text):
+        month, dom, year = int(m[1]), int(m[2]), m[3]
+        if (month, dom) == (day.month, day.day) and (
+            year is None or int(year) in (day.year, day.year % 100)
+        ):
+            return True
+    return any(date(*map(int, m.groups())) == day for m in _ISO.finditer(text) if _valid(m))
+
+
+def _valid(m: re.Match[str]) -> bool:
+    try:
+        date(*map(int, m.groups()))
+    except ValueError:
+        return False
+    return True
+
+
+def date_checks(x: Extraction, texts: Mapping[str, str]) -> list[str]:
     """Compare the dates the documents state. A model reads each date; code does the comparing,
-    because "is 10/02 before 10/09" is exactly the kind of question a model gets wrong."""
-    loss = sorted(
-        {x.incident_date} | {d.date for d in x.document_dates if d.meaning is DateMeaning.LOSS}
-    )
+    because "is 10/02 before 10/09" is exactly the kind of question a model gets wrong.
+
+    Code also checks the reading: a date its document doesn't write is set aside, not
+    compared, and the line says so. ``texts`` maps document ids to their text.
+    """
+    stated = [d for d in x.document_dates if stated_in(texts.get(d.doc_id, ""), d.date)]
+    unstated = [d for d in x.document_dates if d not in stated]
+    loss = sorted({x.incident_date} | {d.date for d in stated if d.meaning is DateMeaning.LOSS})
     if len(loss) > 1:
-        stated = ", ".join(
-            f"{d.date} ({d.doc_id})" for d in x.document_dates if d.meaning is DateMeaning.LOSS
-        )
+        given = ", ".join(f"{d.date} ({d.doc_id})" for d in stated if d.meaning is DateMeaning.LOSS)
         lines = [
-            f"Loss dates the documents give: {stated}. They disagree, "
+            f"Loss dates the documents give: {given}. They disagree, "
             f"{(loss[-1] - loss[0]).days} days apart."
         ]
     else:
         lines = [f"Every document that dates the loss gives {x.incident_date}."]
     early = [
         d
-        for d in x.document_dates
+        for d in stated
         if d.meaning in (DateMeaning.ESTIMATE, DateMeaning.INSPECTION) and d.date < x.incident_date
     ]
     for d in sorted(early, key=lambda d: (d.date, d.doc_id)):
@@ -202,6 +233,11 @@ def date_checks(x: Extraction) -> list[str]:
         )
     if not early:
         lines.append("No estimate or inspection is dated before the loss.")
+    for d in unstated:
+        lines.append(
+            f"Not compared: {d.doc_id} does not state {d.date} anywhere, so this "
+            f"{d.meaning.value} date was not read from it."
+        )
     return lines
 
 

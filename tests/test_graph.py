@@ -37,7 +37,7 @@ from casefile.contracts import (
     RunStatus,
     Vehicle,
 )
-from casefile.eval.cases import DEFAULT_DIR, load_case
+from casefile.eval.cases import DEFAULT_DIR, find_case, load_case
 from casefile.eval.scoring import score
 from casefile.graph import build_graph, run_claim
 from casefile.model import RecordingClient, ReplayClient, ScriptedClient
@@ -333,13 +333,18 @@ def dated(*entries: tuple[str, DateMeaning, date], loss: date = date(2026, 11, 2
     )
 
 
+def texts(case_id: str) -> dict[str, str]:
+    return {d.doc_id: d.text for d in find_case(case_id).packet.documents}
+
+
 def test_loss_dates_that_disagree_are_called_out_with_the_gap():
     # clm-1005: the claim form says 11/20, the police report 11/08
     checks = prompts.date_checks(
         dated(
             ("doc-1005-fnol", DateMeaning.LOSS, date(2026, 11, 20)),
             ("doc-1005-police", DateMeaning.LOSS, date(2026, 11, 8)),
-        )
+        ),
+        texts("clm-1005"),
     )
     assert checks[0] == (
         "Loss dates the documents give: 2026-11-20 (doc-1005-fnol), 2026-11-08 "
@@ -356,7 +361,8 @@ def test_an_estimate_written_before_the_loss_is_called_out():
             ("doc-1025-estimate", DateMeaning.ESTIMATE, date(2026, 10, 2)),
             ("doc-1025-estimate", DateMeaning.INSPECTION, date(2026, 10, 2)),
             loss=date(2026, 10, 9),
-        )
+        ),
+        texts("clm-1025"),
     )
     assert checks == [
         "Every document that dates the loss gives 2026-10-09.",
@@ -374,7 +380,12 @@ def test_dates_in_order_say_so_and_a_report_date_is_never_a_conflict():
             ("doc-fnol", DateMeaning.REPORT, date(2026, 11, 22)),
             ("doc-police", DateMeaning.REPORT, date(2026, 11, 21)),  # reported to the police first
             ("doc-estimate", DateMeaning.ESTIMATE, date(2026, 11, 24)),
-        )
+        ),
+        {
+            "doc-fnol": "Date of loss: 11/20/2026  Date reported: 11/22/2026",
+            "doc-police": "Reported 11/21/2026",
+            "doc-estimate": "Estimate date: 2026-11-24",
+        },
     )
     assert checks == [
         "Every document that dates the loss gives 2026-11-20.",
@@ -401,3 +412,38 @@ def test_an_extraction_dating_a_document_that_is_not_in_the_claim_is_refused():
 
 def test_the_reviewer_is_told_to_write_its_notes_first():
     assert "Write notes first, before deciding" in prompts.REVIEWER_SYSTEM
+
+
+@pytest.mark.parametrize(
+    ("text", "stated"),
+    [
+        ("Estimate date: 10/02/2026", True),
+        ("dated 10/2/26 at the counter", True),
+        ("Field inspection 10/02. Damage consistent", True),  # no year: the month and day
+        ("Recorded 2026-10-02", True),
+        ("Estimate date: 10/02/2025", False),  # the right day in another year
+        ("FIFTH STREET COLLISION  EST 2026-1002", False),  # a document number, not a date
+        ("Invoice 10/021", False),
+    ],
+)
+def test_a_date_counts_as_stated_only_when_the_document_writes_it(text, stated):
+    assert prompts.stated_in(text, date(2026, 10, 2)) is stated
+
+
+def test_a_date_read_from_an_estimate_number_is_set_aside_not_compared():
+    # clm-2004 (held-out set 1): EST 2026-1187 was read as an estimate dated 2026-11-18,
+    # five days before the loss, and a clean claim was held for documents in 5 of 6 runs.
+    checks = prompts.date_checks(
+        dated(
+            ("doc-2004-fnol", DateMeaning.LOSS, date(2026, 11, 23)),
+            ("doc-2004-estimate", DateMeaning.ESTIMATE, date(2026, 11, 18)),
+            loss=date(2026, 11, 23),
+        ),
+        texts("clm-2004"),
+    )
+    assert checks == [
+        "Every document that dates the loss gives 2026-11-23.",
+        "No estimate or inspection is dated before the loss.",
+        "Not compared: doc-2004-estimate does not state 2026-11-18 anywhere, so this "
+        "estimate date was not read from it.",
+    ]

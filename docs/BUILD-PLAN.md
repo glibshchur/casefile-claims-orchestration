@@ -754,3 +754,14 @@ held-out results, and the held-out README says such a change spends the set. So 
 in this step; whether to make it, and write a new held-out set, is a decision for after.
 
 Step 17 cost about $1.47 in model calls.
+
+**Fixed: a date counts only if its document writes it (after step 17).** Code now checks each
+date the extractor read against its document's text, as `10/02/2026`, `10/02/26`, `10/02`
+or `2026-10-02`, before comparing it. A date the document doesn't write is set aside, and the
+computed figures say so ("Not compared: doc-2004-estimate does not state 2026-11-18
+anywhere"), so the investigator and the reviewer see what was dropped and why. Run over every
+extraction recorded in step 17, the check sets aside exactly the 17 invented dates and keeps
+all 639 others, including the six year-less readings of "11/06".
+
+This was found through held-out claim clm-2004, so the first held-out set is spent (see
+`evals/holdout-1/README.md`) and a second one is written after this commit.
