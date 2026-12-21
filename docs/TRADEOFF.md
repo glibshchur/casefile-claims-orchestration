@@ -1,49 +1,47 @@
 # Where four workers beat one prompt, and where they don't
 
-Written 2026-12-21, at the ship gate. The numbers come from the results files named below, all
-in [`results/`](../results/), all on the same [30 claims](../evals/cases/) and the same model
-(`gemini-3.5-flash-lite`). Syntheses go stale; this one is as of that date.
+Written 2026-12-21, after the second version. The numbers come from the results files named
+below, all in [`results/`](../results/), on the same [30 claims](../evals/cases/), the
+[12 held-out claims](../evals/holdout-2/) and the same model (`gemini-3.5-flash-lite`).
+Syntheses go stale; this one is as of that date. The first version's analysis, written at
+the ship gate, is in git history; where this one disagrees, this one has more runs behind it.
 
-## The head-to-head, on the final rules
+## The head-to-head
 
-| | Graph: supervisor + 3 workers, reviewer reasoning at medium | Single prompt, same rules and records |
+Three runs of each setup on the main 30 claims (step 17 of [the build plan](BUILD-PLAN.md)),
+plus the final run of the graph after the date check:
+
+| | Graph: supervisor + 3 workers | Single prompt, same rules and records |
 |---|---|---|
-| Results file | [medium-2](../results/2026-12-21-gemini-reviewer-reasons-medium-2.json) | [single-prompt-2](../results/2026-12-21-single-prompt-2.json) |
-| Correct | 29 / 30 | 28 / 30 |
-| Wrong payments put in front of a person | 1 (clm-1025) | 1 (clm-1028) |
-| Halted | 0 | 0 |
-| Cost per claim, mean / max | $0.0049 / $0.0098 | $0.0022 / $0.0028 |
-| Model calls per claim | 3 to 5 | 1 |
-| Time per claim | median 4.9 s, max 9.1 s (traces) | one call; not traced |
+| Correct, per run | 28, 29, 27 (final run: 29) | 28, 28, 26 |
+| Wrong payments put in front of a person | 0 in 4 runs | 1 in each of 3 runs |
+| Held-out claims, 3 runs | 12 of 12 every run | 12 of 12 every run |
+| Cost per claim, mean | $0.0039 | $0.0025 |
+| Model calls per claim | 3, more after a send-back | 1 |
+| Time per claim | median 3.5 s, max 5.4 s (final run's traces) | one call; not traced |
 
-On accuracy, these 30 claims can't tell the two apart. Two runs of the *same* graph setup on
-near-identical claims scored 27 and 29 ([5](../results/2026-12-21-gemini-5.json),
-[6](../results/2026-12-21-gemini-6.json)), so a one-claim gap is noise. Each made exactly one
-wrong payment, on a different claim.
+On accuracy, the two are close: about one claim in 30 apart, and runs of the same setup vary
+by two. On claims written after the prompts were frozen, both were perfect, so that set can't
+separate them. The clearest difference is in the column an insurer cares about most: wrong
+payments. The single prompt put one in front of an adjuster in every run on the main set:
+clm-1028 each time, a break-in theft it called vandalism, so the rule requiring a police
+report never applied and it paid. On the first held-out set it also paid clm-2011 $100 short,
+doing the deductible arithmetic itself. No graph run put a wrong payment in front of anyone.
 
 ## Where the graph wins
 
-**A second look that catches real errors.** Across all the runs, the reviewer sent work back
-for a real error three times, and each time the claim ended right:
-- **clm-1030:** the investigator flagged "over the limit" when it wasn't, and removed the
-  finding when sent back.
-- **clm-1025** (one of two medium runs): the estimate was dated before the loss. The reviewer
-  turned "pay $3,100" into "refer to the fraud unit".
-- **clm-1023** (the final run): the investigator left out frequent claims, and added them when
-  sent back.
+**Code checks the reading before anything is judged.** The graph extracts facts first, then
+code computes what the judgment depends on: in force or not, which coverage, the maximum
+payable, prior claims in the window, and whether the documents' dates agree. The single
+prompt has nothing to compute from until it has answered, so it does that work itself, and
+that's where its wrong payments come from. The first version learned this the hard way: it
+kept paying a claim whose repair estimate was dated a week before the loss, because comparing
+two dates was left to a model. With code comparing them, no run pays it.
 
-A single prompt has no second look. In its second run it made the same clm-1023 omission and
-sent it straight to the adjuster.
-
-**Code between reading and judging.** The graph extracts facts first, then code computes the
-figures the judgment depends on: in force or not, which coverage applies, the maximum
-payable, and prior claims in the window. The single prompt has nothing to compute from until
-it has answered, so it does that arithmetic itself, and it slipped:
-- It miscounted prior claims on clm-1025 in its first run.
-- It called a break-in theft "vandalism" in both runs, so the police-report rule never
-  applied, and it paid.
-
-The graph's payouts were exact on every pay claim in the final run.
+**Code can also check the model's reading, not just its arithmetic.** The extractor sometimes
+reads a document number (`EST 2026-1187`) as a date. Code now counts a date only if its
+document writes it, and tells the next worker which dates it set aside. That check is only
+possible because reading and judging are separate steps.
 
 **Smaller units fail more legibly.** Every failure in the graph runs has a span that says
 which worker, which answer and which rule. A single prompt's failure is one answer to re-read
@@ -51,22 +49,30 @@ end to end.
 
 ## Where it doesn't
 
-**It costs 2.2 times as much and takes 3 to 5 calls.** At 900 claims a day that's about $4.40
-against $2.00. Both are trivial next to a single wrong $3,100 payment, so cost isn't the
-deciding factor here. Latency is a consideration, though, if a decision ever has to come back
-while a claimant waits.
+**The reviewer catches little.** Graded decision by decision against the answer key over
+258 reviews in step 17 ([the build plan](BUILD-PLAN.md), graded with `python -m casefile.eval.reviews`), it caught 3 errors, missed 12,
+and sent back 6 pieces of work that were already right: about one error caught in five, and
+two of every three send-backs needless. A needless send-back costs a second investigation but
+changes no outcome. Its best moment was real (clm-1019 in the final run, where it rejected a
+date conflict built on an estimate number), but most claims end right because the
+investigator, with code beside it, gets them right first time. The reviewer is cheap
+insurance that rarely pays out, not the reason the graph works.
 
-**The reviewer raises false alarms too.** It sent correct work back on clm-1028, twice, in
-the plain setup: the run ended right, at double the cost. On clm-1001 the investigator gave
-in to a false alarm and the claim ended wrong. That makes 3 real catches and 2 false alarms
-across the runs. A reviewer that the investigator always obeys is only as good as its
-precision.
+**Code is only as good as the reading it's given.** The date check compares the dates the
+extractor labels as loss dates. On clm-1010 in the final run, the extractor labelled a police
+report's recovery date as a loss date; code dutifully reported two loss dates that disagree,
+and a payable claim was held for documents. Nothing was paid wrongly, but the check moved the
+mistake rather than removing it. Code can confirm a date is written in its document; it
+can't yet confirm what the date means.
 
-**The reviewer has to be set up carefully, or it hurts.** Without reasoning first, it
-reasoned inside its answers and broke the format: that was the most common failure in the
-early runs, each stopped safely but useless. "Low" reasoning was effectively off, and "high"
-argued itself into a wrong send-back in a probe. Only "medium" worked, and on clm-1025 it
-caught the error once in two tries.
+**Reasoning doesn't fix the reviewer.** Letting it reason at "medium" before answering cost
+40% more per claim and bought one more catch and two more needless send-backs. Notes inside
+its contract fixed the format problem that reasoning was first added for, at a fraction of the
+cost, so the final setup has no reasoning.
+
+**It costs 1.6 times as much and takes 3 or more calls.** At 900 claims a day that's about
+$3.50 against $2.25. Both are trivial next to one wrong $3,100 payment, so cost isn't the
+deciding factor. Latency could be, if a decision ever has to come back while a claimant waits.
 
 **Most of what makes the project safe isn't the graph.** These would wrap a single prompt
 just as well:
@@ -80,32 +86,30 @@ They are worth building whichever way the triage is done. They shouldn't be cred
 
 ## Recommendation
 
-Ship the graph with the medium-reasoning reviewer, behind the human gate, **in shadow mode
-first**, and make keeping it conditional on a measured result.
+Ship the graph, notes-only reviewer, behind the human gate, **in shadow mode first**, and
+make keeping it conditional on a measured result.
 
 For a week (about 6,300 claims), run the graph and the single prompt side by side on real
 claims. Adjusters decide every claim exactly as today and see the graph's recommendation.
 Keep the graph if its wrong-payment rate is measurably lower than the single prompt's; the
-extra $2.40 a day buys nothing otherwise. Either way, keep the state rules, the ceiling, the
+extra $1.25 a day buys nothing otherwise. Either way, keep the state rules, the ceiling, the
 gate and the traces.
 
-Before that week, fix what these runs exposed:
-1. **Dates on every document as code-extracted facts.** clm-1025 got past four of five graph
-   runs because the estimate's own date is read by a model, not compared by code. Comparing
-   dates is arithmetic: give it to code, like the payout.
-2. **A place for the reviewer to think, inside its contract.** A short notes field before the
-   decision, so the format doesn't depend on a provider's reasoning setting.
-3. **Measure the reviewer's precision.** Log every send-back with the adjuster's eventual
-   decision, and require the investigator to answer a send-back with evidence rather than
-   simply comply.
+During that week, measure the two things these runs couldn't:
+1. **The reviewer, against adjusters.** Log every send-back and every approval next to the
+   adjuster's decision. If it still catches one error in five, consider replacing it with
+   more code checks between the workers, which is where the wins came from.
+2. **Claims nobody here wrote.** Real claims are the held-out set a single author can't
+   write. Anything the graph gets wrong there that the single prompt gets right is the
+   strongest evidence against keeping it.
 
 ## How much to trust this
 
-- **30 claims, written by the same person who wrote the prompts, in the same week.** The
-  answer keys are checked by code against the rules and the records, but this is not a
-  held-out test. The rules were also rewritten twice while the cases were being written (see
-  [the build plan](BUILD-PLAN.md)).
-- **Mostly one run per configuration.** Temperature 0 does not make Gemini deterministic
-  here: the same setup varied by two claims between runs.
+- **Claims and rules by one author.** The answer keys are checked by code against the rules
+  and the records, and 24 claims were written after the prompts were frozen. But one person
+  wrote all of them, and the second held-out set, written just after seeing which phrasings
+  caused trouble, was probably easier than the main set.
+- **Three runs per setup.** Enough to see the spread (two claims), not enough to separate
+  setups that differ by less than that.
 - **One model, synthetic records,** an in-memory records system, and a claims system that's
   a Postgres table.

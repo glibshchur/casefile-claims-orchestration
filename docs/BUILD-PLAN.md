@@ -26,7 +26,7 @@ the termination conditions are written and tested before any agent makes a model
 | 15 | Reviewer notes | A notes field at the top of the reviewer's verdict, written before the decision | Field order is generation order. The reviewer's thinking belongs in its contract, not in a provider setting that can be off. | done |
 | 16 | Held-out claims | New test claims written after the prompts are frozen, never used to change a prompt | The first 30 were written alongside the rules, so they can't show how the system does on claims nobody tuned for. | done |
 | 17 | Repeated runs | Every setup run three times, mean and spread reported; each reviewer send-back graded right or wrong | One run per setup can't separate 27 from 29, and the reviewer's precision has never been measured. | done |
-| 18 | Refresh | New numbers in the README, TRADEOFF, chart and screenshots; `make restore` points at the new runs | Steps 14 and 15 change what the model is asked, so the old recordings no longer replay under the new code. They stay as the record of the first version. | next |
+| 18 | Refresh | New numbers in the README, TRADEOFF, chart and screenshots; `make restore` points at the new runs | Steps 14 and 15 change what the model is asked, so the old recordings no longer replay under the new code. They stay as the record of the first version. | done |
 
 ## Decisions
 
@@ -726,8 +726,8 @@ reviewer step is judged on the work it was shown, by the scorer's own tests:
 | `gemini` (notes only) | 126 | 1 | 2 | 117 | 6 | 33% | 1 of 7 |
 | `gemini-reviewer-reasons-medium` | 132 | 2 | 4 | 120 | 6 | 33% | 2 of 8 |
 
-Measured for the first time, the reviewer is weak: it catches about one error in six it
-sees, and two of every three send-backs were for work that was already right. A needless
+Measured for the first time, the reviewer is weak: it catches about one error in five it
+sees (3 of 15), and two of every three send-backs were for work that was already right. A needless
 send-back costs a second investigation but changes no outcome, since the fixed work is
 approved. The reasoning setting buys one more catch and two more needless send-backs for 40%
 more cost. The claims still end right because the investigator, with code doing the
@@ -788,3 +788,36 @@ limit both held-out READMEs name, and the reason a second author would make a be
 For telling the setups apart, the main set's three runs (step 17) remain the evidence: the
 graph never put a wrong payment in front of a person, and the single prompt did in four of
 six runs.
+
+## Step 18: refresh (2026-12-21)
+
+**The final setup is `gemini`: notes only, no reasoning setting.** In step 17 the medium
+reasoning setting cost 40% more and bought one more reviewer catch and two more needless
+send-backs. The notes field fixed the format failures reasoning was first added for.
+
+**The final run, on the main 30** (`results/2026-12-21-gemini-final.json`): 29 of 30, no
+wrong payment, none halted, $0.0039 a claim on average and $0.0057 at most, median 3.5 s and
+at most 5.4 s per claim from the traces. All 30 trace paths match, all 30 runs replay
+identically, and so does the send-back run from two midpoints
+(`results/replays/2026-12-21-gemini-final.txt`). The same 30 under a $0.003 ceiling all
+stopped on the dollar budget, the highest at $0.00291.
+
+- **The send-back:** clm-1019. The investigator raised a date conflict built on an estimate
+  number read as a date. The reviewer called it unsupported, the investigator dropped it, and
+  the claim paid the right $700. The code's own check had already set that date aside; the
+  investigator raised the conflict anyway.
+- **The miss:** clm-1010. The extractor labelled the police report's recovery date (10/18) as
+  a loss date. Code, comparing loss dates as designed, reported two that disagree, and the
+  investigator asked for documents instead of paying $1,700. The answer key doesn't score
+  `document_dates`, so the extraction still counted as correct. The date check trusts the
+  extractor's label for what each date means; that's its next weakness, recorded in
+  TRADEOFF and left unfixed here, because a fix written after seeing this run would be tuned
+  to it.
+
+**The human gate on the final run** (`results/gate/2026-12-21-gemini-final.txt`): the
+adjuster rejects clm-1010 with a note, and approves clm-1001, which is written to the claims
+system once; a second settle writes nothing new.
+
+README, TRADEOFF, the handoff, the cost chart and the screenshots now use these runs, and
+`make restore` points at them. The first version's results, replays and gate record stay in
+`results/` as its record.

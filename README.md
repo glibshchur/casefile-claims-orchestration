@@ -5,31 +5,36 @@ read, prior claims and policy limits checked, the repair estimate sanity-checked
 recommendation written, and no claim may be paid without a person signing off.
 
 **Result.** A supervisor and three workers on Gemini 3.5 Flash-Lite got 29 of 30 test claims
-right, at $0.0049 a claim and about 5 seconds, never over its cost ceiling. Its one miss was a
-wrong payment, which like every recommendation waits at a human gate before anything is paid.
-A single prompt with the same rules got 28 of 30 at $0.0022.
+right, at $0.0039 a claim and a median 3.5 seconds, never over its cost ceiling. Its one miss
+held a payable claim for documents; across four runs of this design, no wrong payment
+reached a person. A single prompt with the same rules scored about one claim lower at
+$0.0025, and put a wrong payment in front of a person in every one of its three runs. On
+twelve claims written after the prompts were frozen, all three setups scored 12 of 12.
 
-**Recommendation.** Run the graph behind the human gate in shadow mode for a week. Keep it
-only if its wrong-payment rate beats the single prompt's: on 30 claims the two can't be told
-apart on accuracy. Why, and what to fix first, is in [docs/TRADEOFF.md](docs/TRADEOFF.md).
+**Recommendation.** Run the graph behind the human gate in shadow mode for a week, and keep it
+only if its wrong-payment rate beats the single prompt's on real claims. On these claims the
+two are close on accuracy, and the reviewer catches less than it costs. Why, and what to
+measure, is in [docs/TRADEOFF.md](docs/TRADEOFF.md).
 
 ## Results
 
-All on [30 claims](evals/cases/), 2026-12-21. Every number comes from a committed results
-file; every graph run has its recording and its trace in `results/`.
+On [30 claims](evals/cases/) and [12 held-out claims](evals/holdout-2/), 2026-12-21. Every
+number comes from a committed results file; every graph run has its recording and its trace
+in `results/`.
 
 | Setup | Correct | Wrong payments to a person | Halted | Cost per claim, mean / max |
 |---|---|---|---|---|
-| **Graph, reviewer reasons (medium)**, final ([results](results/2026-12-21-gemini-reviewer-reasons-medium-2.json)) | **29 / 30** | **1** | **0** | **$0.0049 / $0.0098** |
-| Single prompt, same rules ([results](results/2026-12-21-single-prompt-2.json)) | 28 / 30 | 1 | 0 | $0.0022 / $0.0028 |
-| Graph, reviewer reasons (medium)\* ([results](results/2026-12-21-gemini-reviewer-reasons-medium.json)) | 29 / 30 | 0 | 0 | $0.0050 / $0.0155 |
-| Graph, no reasoning\* ([results](results/2026-12-21-gemini-6.json)) | 29 / 30 | 1 | 0 | $0.0032 / $0.0068 |
-| Graph, reviewer reasons (low)\* ([results](results/2026-12-21-gemini-reviewer-reasons.json)) | 27 / 30 | 1 | 1 | $0.0031 / $0.0053 |
+| **Graph, final** ([results](results/2026-12-21-gemini-final.json)) | **29 / 30** | **0** | **0** | **$0.0039 / $0.0057** |
+| Graph, three runs\* ([1](results/2026-12-21-gemini-v2.json), [2](results/2026-12-21-gemini-v2-2.json), [3](results/2026-12-21-gemini-v2-3.json)) | 28, 29, 27 of 30 | 0, 0, 0 | 3 | $0.0038 |
+| Graph with reviewer reasoning, three runs\* ([1](results/2026-12-21-gemini-reviewer-reasons-medium-v2.json), [2](results/2026-12-21-gemini-reviewer-reasons-medium-v2-2.json), [3](results/2026-12-21-gemini-reviewer-reasons-medium-v2-3.json)) | 29, 28, 29 of 30 | 0, 0, 0 | 0 | $0.0053 |
+| Single prompt, same rules, three runs ([1](results/2026-12-21-single-prompt-v2.json), [2](results/2026-12-21-single-prompt-v2-2.json), [3](results/2026-12-21-single-prompt-v2-3.json)) | 28, 28, 26 of 30 | 1, 1, 1 | 0 | $0.0025 |
+| Held-out claims, every setup, three runs each ([results](results/)) | 12 of 12, every run | 0 | 0 | $0.0025 to $0.0052 |
 | Does nothing ([results](results/2026-12-21-null.json)) | 0 / 30 | 0 | 0 | $0 |
 
-\* Run before the missing-document rule was narrowed. Two runs of the same setup differ by up to two claims, so read single-claim gaps as noise.
-Every run, including the bad ones, is in [the build plan](docs/BUILD-PLAN.md) with what it
-showed.
+\* Run before the date check was added (see [the build plan](docs/BUILD-PLAN.md)). Three
+runs of one setup differ by up to two claims, so read single-claim gaps as noise. The first
+version's runs, and a first held-out set that found a bug, are in the build plan with what
+each showed.
 
 ![Cost per claim in the final run, all far under the $0.05 ceiling, and the same 30 claims
 with the ceiling cut to $0.003: every claim stops at or under the line](docs/images/cost-per-claim.png)
@@ -43,27 +48,30 @@ cp .env.example .env       # then add your GEMINI_API_KEY
 make live                  # checks the real Gemini API, about one cent
 make db                    # Postgres in Docker, for snapshots (port 5433)
 make test-db               # the suite again, store tests against that Postgres
-make eval SYSTEM=gemini-reviewer-reasons-medium   # the final setup, about 15 cents for 30
-make eval SYSTEM=single-prompt                    # the baseline, about 7 cents
-make eval SYSTEM=gemini-reviewer-reasons-medium MAX_USD=0.003   # watch the ceiling hold
+make eval SYSTEM=gemini                 # the final setup, about 12 cents for 30
+make eval SYSTEM=single-prompt          # the baseline, about 8 cents
+make eval SYSTEM=gemini MAX_USD=0.003   # watch the ceiling hold
 make runs                  # stored runs and how each ended
-make restore RESULTS=results/2026-12-21-gemini-reviewer-reasons-medium-2.json  # a fresh clone: rebuild the runs from the recordings, no key
+make restore RESULTS=results/2026-12-21-gemini-final.json  # a fresh clone: rebuild the runs from the recordings, no key
 uv run python -m casefile.runs show <run_id>             # one run, step by step
 uv run python -m casefile.runs replay <run_id> --from 4  # re-run from a snapshot, no model
 uv run python -m casefile.runs review <run_id>           # what a person decides on at the gate
 uv run python -m casefile.runs decide <run_id> --seen <seq> --approver <id> --approve
 uv run python -m casefile.runs settle <run_id>           # write an approved claim out, once
-make traces RESULTS=results/2026-12-21-gemini-reviewer-reasons-medium-2.json  # paths from traces
-uv run python -m casefile.eval.compare results/*.json   # any runs side by side
+make traces RESULTS=results/2026-12-21-gemini-final.json  # paths from traces
+uv run python -m casefile.eval.compare --repeated results/*-v2*.json  # spread across repeated runs
+uv run python -m casefile.eval.reviews results/2026-12-21-gemini-final.json  # grade every reviewer decision
 make chart                 # redraw the cost chart from the results files
-make ui RESULTS=results/2026-12-21-gemini-reviewer-reasons-medium-2.json  # review and decide in a browser, http://127.0.0.1:8000
+make ui RESULTS=results/2026-12-21-gemini-final.json  # review and decide in a browser, http://127.0.0.1:8000
 make jaeger                # optional trace viewer at http://localhost:16686
 ```
 
 ## How it works
 
 A supervisor routes each claim through three specialists (extractor, investigator, reviewer).
-Every handoff is a typed object, never free text. Claim state lives in an external store with a
+Every handoff is a typed object, never free text. Code, not a model, does every comparison
+the outcome depends on: coverage, limits, the maximum payable, prior claims in the window, and
+whether the documents' dates agree (counting only dates a document actually writes). Claim state lives in an external store with a
 snapshot per step, so any run can be resumed or replayed. A budget in tokens and dollars and a
 step limit terminate the graph in code, and a human approval gate sits in front of every payout
 recommendation and every write back to the claims system: a claim parks at the gate as a stored
@@ -86,36 +94,45 @@ there](docs/images/trace-clm-1005-halted.jpg)
 ## Ship gate
 
 - [x] 30 recorded claim runs, each with a trace showing the exact node path taken
-  (`make traces` rebuilds all 30 paths from the traces alone; all match)
+  (`make traces` rebuilds all 30 paths of the final run from the traces alone; all match, as
+  do all 252 runs of step 17)
 - [x] One run replayed from a stored snapshot, reaching the same terminal state
-  ([all 30 final runs replayed](results/replays/2026-12-21-final.txt), plus the send-back run
-  from two midpoints; all identical, no model calls)
-- [x] The reviewer sends work back at least once and the graph still terminates (clm-1023 in
-  the final run: missed finding sent back, fixed, approved, 12 steps)
+  ([all 30 final runs replayed](results/replays/2026-12-21-gemini-final.txt), plus the
+  send-back run from two midpoints; all identical, no model calls)
+- [x] The reviewer sends work back at least once and the graph still terminates (clm-1019 in
+  the final run: the investigator flagged a date conflict built on an estimate number read as
+  a date; the reviewer sent it back as unsupported, the fixed recommendation paid the right
+  amount, 12 steps)
 - [x] Cost per claim charted, with the ceiling enforced by code (the chart above; the lower
   panel is a real run under a $0.003 ceiling, where all 30 claims stopped on the budget)
 
-The human gate on real runs: [an adjuster rejects the one wrong payment and approves a claim
-that is written out once](results/gate/2026-12-21-final.txt).
+The human gate on real runs: [an adjuster rejects the final run's one miss and approves a
+claim that is written out once](results/gate/2026-12-21-gemini-final.txt).
 
 ## Tradeoffs
 
-[docs/TRADEOFF.md](docs/TRADEOFF.md): where four workers beat one prompt (a second look that
-caught three real errors; code doing the arithmetic between reading and judging), and where
-they don't (2.2 times the cost, false alarms from the reviewer, and most of the safety comes
-from controls that would wrap a single prompt just as well).
+[docs/TRADEOFF.md](docs/TRADEOFF.md): where four workers beat one prompt (code checking every
+figure and date between reading and judging; no wrong payment reached a person in any graph
+run), and where they don't (1.6 times the cost, a reviewer that caught about one error in five
+when it was measured, and most of the safety comes from controls that would wrap a single
+prompt just as well).
 
-## What I'd do differently
+## What changed after the first version
 
-- **Write the test claims before the prompts, and have someone else write half.** Mine were
-  written alongside the rules, and the rules changed twice because of them. The answer keys
-  are checked by code, but nothing checks how a sentence will be read.
-- **Run every setup three to five times from the start.** A single run per configuration
-  can't separate 27 from 29, and I spent the first comparisons learning that.
-- **Give code every date, not just the payout.** The one claim the graph kept missing turns on
-  a repair estimate dated before the loss: a comparison of two dates, left to a model.
-- **Put the reviewer's thinking inside its contract.** A notes field before the decision would
-  have prevented the most common early failure, instead of relying on a provider setting that
-  turned out to be off at "low".
-- **Settle the business rules with an adjuster before building.** "A missing document" meant
-  three different things over a week; each change cost a rerun.
+The first version shipped with five lessons written down. Three of them became code, one
+became a measurement, and one is still a lesson:
+
+- **Dates are compared by code,** like the payout, and only dates a document actually writes
+  count. The claim the first version kept paying (an estimate dated before the loss) is now
+  caught in every run. Checking that a date is written in its document came later, after a
+  held-out claim showed the extractor reading an estimate number as a date.
+- **The reviewer thinks inside its contract:** a notes field it fills before deciding, instead
+  of a provider setting that was quietly off at "low".
+- **Held-out claims,** written after the prompts were frozen. The first set found that bug,
+  and fixing it spent the set, so a second was written; the build plan records both.
+- **Every setup run three times,** with the spread reported, and every reviewer decision graded
+  against the answer key. That measurement is what showed the reviewer is weak.
+- **Still a lesson: settle the business rules with an adjuster before building.** "A missing
+  document" meant three different things over a week; each change cost a rerun. And the
+  claims, both sets, were written by the same person as the rules; a second author would test
+  them harder.

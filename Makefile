@@ -68,4 +68,4 @@ ui:
 	uv run python -m casefile.ui $(if $(RESULTS),--results $(RESULTS))
 
 chart:
-	uv run python -m casefile.eval.chart results/2026-12-21-gemini-reviewer-reasons-medium-2.json results/2026-12-21-gemini-reviewer-reasons-medium-ceiling-0.003-2.json docs/images/cost-per-claim.png
+	uv run python -m casefile.eval.chart results/2026-12-21-gemini-final.json results/2026-12-21-gemini-ceiling-0.003-final.json docs/images/cost-per-claim.png
