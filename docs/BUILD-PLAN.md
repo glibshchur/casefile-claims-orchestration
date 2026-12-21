@@ -16,7 +16,7 @@ the termination conditions are written and tested before any agent makes a model
 | 5 | Agents and graph | Supervisor, extractor, investigator, reviewer in LangGraph, guards on the edges | Agents arrive only now, inside limits that already exist and are already tested. | done |
 | 6 | State store | Postgres in Docker, a snapshot per step keyed by claim and step | Makes resume and replay real: a run is a sequence of stored states, not process memory. | done |
 | 7 | Human gate | Hard interrupt before any payout recommendation or claims-system write | Blocking, not advisory. The graph cannot reach a payout without a recorded approval. | done |
-| 8 | Tracing | OpenTelemetry span per node; node path exported per run | The ship gate wants the exact path of every run, read from the trace, not from logs. | |
+| 8 | Tracing | OpenTelemetry span per node; node path exported per run | The ship gate wants the exact path of every run, read from the trace, not from logs. | done |
 | 9 | Ship gate | 30 claims run and recorded, one replay, cost chart, single-prompt baseline, README and TRADEOFF | The numbers and the recommendation are what a reviewer actually reads. | |
 
 ## Decisions
@@ -315,3 +315,45 @@ refused; the approval of clm-1002 ($4,500, capped at the limit) was recorded and
 second decision on it was refused; clm-1005 (refer to SIU) was rejected and nothing was
 written; the halted clm-1007 could not be approved. The claims system ended with exactly one
 row. The decided run still replays to its gate snapshot.
+
+**A span per step, a trace file per run (step 8).** Every node visit is a span named after the
+node, carrying its step number, the status after it and what it cost; every model call is a
+`chat <model>` span inside its worker, described with the OpenTelemetry GenAI conventions
+(model, tokens, output cap, finish reason); the gate's decision and the claims-system write are
+spans too. Spans go to `results/traces/<run_id>.jsonl`, appended across processes, so a run
+that crashed, resumed and was approved the next day is still one file. `make traces` rebuilds
+each run's node path from its trace alone and compares it with the graded path. Spans also go to
+any OTLP collector; `make jaeger` starts one with a UI.
+
+**Run ids ride along as baggage (step 8).** The run and claim ids are set once, when a run
+starts, and a span processor copies them onto every span started inside it, model calls
+included. No function takes a run id just to pass it to tracing. The project keeps its own
+`TracerProvider` rather than OpenTelemetry's set-once global, so tests can redirect spans freely.
+
+**A step counts in the trace only once it's saved (step 8).** A step's number is written onto
+its span after its snapshot lands. If the process dies between the work and the save, the
+resumed run redoes that step under the same number; counting the lost attempt too would put the
+step in the trace twice. A test crashes a save and checks the trace path; moving the line one
+statement earlier makes it fail. The supervisor check that ends a run is a span (it's where a
+halt is decided, so it's marked as an error with the reason) but not a step, because it adds
+nothing to the path.
+
+**Replays are traced but never written to a run's file (step 8).** A replay writes nothing, and
+that includes the trace: its spans are marked `casefile.replay` and the file exporter skips
+them. They still reach a collector, so a replay can be inspected.
+
+**Only model calls carry GenAI attributes (step 8).** Found by looking, not by a test: the first
+trace in Jaeger reported 4 model calls for a claim that made 3, because the run's top-level span
+carried `gen_ai.request.model`. It's now `casefile.model`, and a test checks only `chat` spans
+carry `gen_ai.*` attributes.
+
+**Real traced runs (step 8).** Two more full runs on 2026-12-21, with traces:
+[8 of 8](../results/2026-12-21-gemini-3.json) and [7 of 8](../results/2026-12-21-gemini-4.json).
+All 16 traces rebuild the exact graded path. The failure is clm-1005, and it's the same one as in
+step 6: the reviewer reasoned inside an issue's detail, ran past 300 characters, and was
+refused ([trace](images/trace-clm-1005-halted.jpg)). This time its reasoning was also wrong: it
+argued that a date conflict between the claim form and the police report isn't "an account that
+conflicts with other documents". That's a wording problem in the triage rules, not only a model
+problem. Across the four full runs so far: 30 of 32 claims passed, and both failures are this
+reviewer behaviour, each stopped safely. Step 9 tries a reasoning budget for the reviewer and
+plainer rule wording, measured on the larger set.

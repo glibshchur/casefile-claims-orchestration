@@ -30,6 +30,7 @@ from casefile.agents import Worker
 from casefile.bounds import enter
 from casefile.contracts import ClaimState, NodeName, RunStatus
 from casefile.supervisor import WORKERS, route, supervise
+from casefile.tracing import record_step, tracer
 
 OnStep = Callable[[ClaimState], None]
 
@@ -60,17 +61,24 @@ def build_graph(workers: dict[NodeName, Worker], on_step: OnStep | None = None):
         if on_step is not None and after is not before:
             on_step(after)
 
+    # Each visit is a span. Its step is written onto the span only after the snapshot is
+    # saved: a step that's redone after a crash must appear once in the trace, not twice.
     def supervisor(s: GraphState) -> GraphState:
-        claim, nxt = supervise(s["claim"])
-        changed(s["claim"], claim)
+        with tracer.start_as_current_span(NodeName.SUPERVISOR.value) as span:
+            claim, nxt = supervise(s["claim"])
+            changed(s["claim"], claim)
+            record_step(span, s["claim"], claim)
+            span.set_attribute("casefile.next", nxt.value if nxt is not None else "end")
         return {"claim": claim, "next": nxt}
 
     def node(name: NodeName, worker: Worker):
         def run(s: GraphState) -> GraphState:
-            # The visit is recorded before the work, so a node that fails still shows in the
-            # path of the state it returns.
-            claim = worker(enter(s["claim"], name))
-            changed(s["claim"], claim)
+            with tracer.start_as_current_span(name.value) as span:
+                # The visit is recorded before the work, so a node that fails still shows in
+                # the path of the state it returns.
+                claim = worker(enter(s["claim"], name))
+                changed(s["claim"], claim)
+                record_step(span, s["claim"], claim)
             return {"claim": claim, "next": None}
 
         return run

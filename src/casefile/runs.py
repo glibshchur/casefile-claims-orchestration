@@ -39,6 +39,8 @@ from casefile.contracts import ClaimState, HumanDecision, RunStatus
 from casefile.graph import run_claim
 from casefile.model import ModelClient, RecordingClient, ReplayClient
 from casefile.store import Run, Snapshot, SnapshotStore, latest, new_run_id
+from casefile.tracing import configure as configure_tracing
+from casefile.tracing import record_outcome, run_span
 
 RECORDINGS_DIR = Path(__file__).resolve().parents[2] / "results" / "recordings"
 
@@ -73,9 +75,15 @@ def start_run(
     run_id = new_run_id(state.claim_id)
     recording = recordings_dir / f"{run_id}.jsonl"
     store.start_run(Run(run_id, state.claim_id, client.model, str(recording)))
-    recorder = RecordingClient(client, recording)
-    store.save(Snapshot(run_id, 0, state, 0))  # the claim as it arrived
-    return run_id, _drive(run_id, state, recorder, records, store, next_seq=1)
+    with run_span("claim.run", run_id, state.claim_id) as span:
+        # Not gen_ai.request.model: trace viewers count spans with GenAI attributes as model
+        # calls, and this span is the whole run.
+        span.set_attribute("casefile.model", client.model)
+        recorder = RecordingClient(client, recording)
+        store.save(Snapshot(run_id, 0, state, 0))  # the claim as it arrived
+        final = _drive(run_id, state, recorder, records, store, next_seq=1)
+        record_outcome(span, final)
+    return run_id, final
 
 
 def resume_run(
@@ -87,8 +95,12 @@ def resume_run(
         return last.state
     recording = store.run(run_id).recording
     assert recording is not None
-    recorder = RecordingClient(client, Path(recording), keep=last.recording_offset)
-    return _drive(run_id, last.state, recorder, records, store, next_seq=last.seq + 1)
+    with run_span("claim.resume", run_id, last.state.claim_id) as span:
+        span.set_attribute("casefile.resumed_from_seq", last.seq)
+        recorder = RecordingClient(client, Path(recording), keep=last.recording_offset)
+        final = _drive(run_id, last.state, recorder, records, store, next_seq=last.seq + 1)
+        record_outcome(span, final)
+    return final
 
 
 @dataclass(frozen=True)
@@ -124,7 +136,10 @@ def replay_run(
     recording = store.run(run_id).recording
     assert recording is not None
     client = ReplayClient(Path(recording), skip=start.recording_offset)
-    final = run_claim(start.state, make_workers(client, records))
+    with run_span("claim.replay", run_id, start.state.claim_id, replay=True) as span:
+        span.set_attribute("casefile.replayed_from_seq", from_seq)
+        final = run_claim(start.state, make_workers(client, records))
+        record_outcome(span, final)
     return Replay(run_id, from_seq, final, machine[-1].state, client.unused)
 
 
@@ -155,11 +170,15 @@ def decide_run(
         raise StaleDecision(f"{run_id} is at snapshot {last.seq}; you reviewed {seen_seq}")
     if last.state.status is not RunStatus.AWAITING_HUMAN:
         raise NotAwaitingHuman(f"{run_id} is {last.state.status.value}, not awaiting a decision")
-    decision = HumanDecision(
-        approver=approver, approved=approved, note=note, decided_at=now or datetime.now(UTC)
-    )
-    state = last.state.evolve(human_decision=decision, status=RunStatus.COMPLETED)
-    store.save(Snapshot(run_id, last.seq + 1, state, last.recording_offset))
+    with run_span("human.decision", run_id, last.state.claim_id) as span:
+        span.set_attribute("casefile.approver", approver)
+        span.set_attribute("casefile.approved", approved)
+        span.set_attribute("casefile.decided_on_seq", seen_seq)
+        decision = HumanDecision(
+            approver=approver, approved=approved, note=note, decided_at=now or datetime.now(UTC)
+        )
+        state = last.state.evolve(human_decision=decision, status=RunStatus.COMPLETED)
+        store.save(Snapshot(run_id, last.seq + 1, state, last.recording_offset))
     return state
 
 
@@ -168,9 +187,14 @@ def settle_run(run_id: str, *, store: SnapshotStore, claims: ClaimsSystem) -> Cl
     last = latest(store, run_id)
     if last.state.settlement is not None:
         return last.state
-    receipt = claims.write(last.state, run_id)  # the gate: raises unless a person approved
-    state = last.state.evolve(settlement=receipt)
-    store.save(Snapshot(run_id, last.seq + 1, state, last.recording_offset))
+    with run_span("claims_system.write", run_id, last.state.claim_id) as span:
+        receipt = claims.write(last.state, run_id)  # the gate: raises unless a person approved
+        span.set_attribute("casefile.settlement.reference", receipt.reference)
+        span.set_attribute("casefile.settlement.action", receipt.action.value)
+        if receipt.payout_cents is not None:
+            span.set_attribute("casefile.settlement.payout_cents", receipt.payout_cents)
+        state = last.state.evolve(settlement=receipt)
+        store.save(Snapshot(run_id, last.seq + 1, state, last.recording_offset))
     return state
 
 
@@ -262,6 +286,7 @@ def main() -> None:
     settle.add_argument("run_id")
     args = parser.parse_args()
     store = _open_store()
+    configure_tracing()
     try:
         _run_command(args, store)
     except (StaleDecision, NotAwaitingHuman, NotApproved, ClaimsConflict) as refused:

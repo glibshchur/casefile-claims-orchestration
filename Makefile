@@ -1,7 +1,7 @@
 SYSTEM ?= null
 LOCAL_DB = postgresql://casefile:casefile@localhost:5433/casefile
 
-.PHONY: help install test test-db live lint fmt schemas eval db db-down runs
+.PHONY: help install test test-db live lint fmt schemas eval db db-down runs jaeger traces
 
 help:
 	@echo "make install   create the venv and install everything (uv sync)"
@@ -9,6 +9,8 @@ help:
 	@echo "make db        start Postgres in Docker (port 5433); make db-down stops it"
 	@echo "make test-db   the full suite, store tests included, against that Postgres"
 	@echo "make runs      list stored runs; replay with: uv run python -m casefile.runs replay <run>"
+	@echo "make jaeger    start the Jaeger trace viewer (http://localhost:16686)"
+	@echo "make traces    check every run in a results file against its trace: make traces RESULTS=..."
 	@echo "make live      check the real Gemini API (needs GEMINI_API_KEY in .env)"
 	@echo "make lint      ruff lint + format check, same as CI"
 	@echo "make fmt       auto-format and auto-fix"
@@ -45,7 +47,13 @@ db:
 	docker compose up -d --wait
 
 db-down:
-	docker compose down
+	docker compose --profile tracing down
+
+jaeger:
+	docker compose --profile tracing up -d --wait jaeger
+
+traces:
+	uv run python -m casefile.tracing $(RESULTS)
 
 runs:
 	uv run python -m casefile.runs list

@@ -14,12 +14,13 @@ records.
 
 ## Results
 
-_Filled in at the ship gate._ Two real runs so far, both on 2026-12-21: 8 of 8 seed claims
-([first](results/2026-12-21-gemini.json)), then 7 of 8
-([second](results/2026-12-21-gemini-2.json)), where one claim was stopped safely because the
-reviewer's answer broke the contract. About $0.003 per claim, no reviewer send-backs yet. These
-are smoke tests on 8 cases written alongside the prompts, not the result; see
-[the build plan](docs/BUILD-PLAN.md) for what was checked and what wasn't.
+_Filled in at the ship gate._ Four real runs so far, all on 2026-12-21, on the 8 seed claims:
+[8](results/2026-12-21-gemini.json), [7](results/2026-12-21-gemini-2.json),
+[8](results/2026-12-21-gemini-3.json) and [7](results/2026-12-21-gemini-4.json) of 8, about
+$0.003 per claim. Both failures were the reviewer writing an answer that broke the contract,
+and both claims were stopped safely and sent to a person. These are smoke tests on 8 cases
+written alongside the prompts, not the result; see [the build plan](docs/BUILD-PLAN.md) for
+what was checked and what wasn't.
 
 ## How to run
 
@@ -36,6 +37,8 @@ uv run python -m casefile.runs show <run_id>             # one run, step by step
 uv run python -m casefile.runs replay <run_id> --from 4  # re-run from a snapshot, no model
 uv run python -m casefile.runs review <run_id>           # what a person decides on at the gate
 uv run python -m casefile.runs decide <run_id> --seen <seq> --approver <id> --approve
+make traces RESULTS=results/2026-12-21-gemini-4.json     # each run's path, rebuilt from its trace
+make jaeger                # optional trace viewer at http://localhost:16686
 ```
 
 ## How it works
@@ -47,6 +50,13 @@ step limit terminate the graph in code, and a human approval gate sits in front 
 recommendation and every write back to the claims system: a claim parks at the gate as a stored
 snapshot, a named person approves or rejects the exact snapshot they reviewed, and only an
 approval can be written out, through one module that re-checks the claim before writing.
+
+Every run leaves an OpenTelemetry trace: a span per step and per model call. Here is a claim the
+reviewer's malformed answer stopped, in Jaeger:
+
+![A Casefile run in Jaeger: supervisor, extractor, investigator and reviewer spans with their
+Gemini calls; the reviewer's call is marked as an error and the run stops
+there](docs/images/trace-clm-1005-halted.jpg)
 
 ## Ship gate
 

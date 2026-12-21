@@ -17,5 +17,14 @@ services:
       timeout: 3s
       retries: 30
 
+  # Optional trace viewer: `make jaeger`, then http://localhost:16686. Spans arrive over OTLP
+  # when OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 is set (see .env.example).
+  jaeger:
+    image: jaegertracing/jaeger:latest
+    profiles: ["tracing"]
+    ports:
+      - "16686:16686" # UI
+      - "4318:4318" # OTLP over HTTP
+
 volumes:
   casefile-pg:

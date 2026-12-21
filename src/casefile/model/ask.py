@@ -18,12 +18,15 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from opentelemetry import trace
+from opentelemetry.trace import StatusCode
 from pydantic import ValidationError
 
 from casefile.bounds import call_within_budget, halt
 from casefile.contracts import ClaimState, HaltReason
 from casefile.contracts.base import Contract
 from casefile.model.client import Finish, ModelClient, ModelReply, ModelRequest
+from casefile.tracing import tracer
 
 DEFAULT_OUTPUT_TOKENS = 2_048
 
@@ -52,12 +55,40 @@ def ask[T: Contract](
     output_type: type[T],
     wanted_output_tokens: int = DEFAULT_OUTPUT_TOKENS,
 ) -> Answer[T]:
+    # One span per model call, named and described by the OpenTelemetry GenAI conventions.
+    with tracer.start_as_current_span(f"chat {client.model}") as span:
+        span.set_attribute("gen_ai.operation.name", "chat")
+        span.set_attribute("gen_ai.request.model", client.model)
+        span.set_attribute("casefile.contract", output_type.__name__)
+        answer = _ask(state, client, node, system, prompt, output_type, wanted_output_tokens)
+        if answer.reply is not None:
+            r = answer.reply
+            span.set_attribute("gen_ai.usage.input_tokens", r.input_tokens)
+            span.set_attribute("gen_ai.usage.output_tokens", r.output_tokens)
+            span.set_attribute("gen_ai.response.finish_reasons", [r.finish.value])
+        if answer.error is not None:
+            span.set_attribute("casefile.error", answer.error)
+            span.set_status(StatusCode.ERROR, answer.error)
+        return answer
+
+
+def _ask[T: Contract](
+    state: ClaimState,
+    client: ModelClient,
+    node: str,
+    system: str,
+    prompt: str,
+    output_type: type[T],
+    wanted_output_tokens: int,
+) -> Answer[T]:
     request = ModelRequest(
         node=node, system=system, prompt=prompt, schema=output_type.model_json_schema()
     )
     input_tokens = client.count_input_tokens(request)
 
     def call(cap: int) -> tuple[ModelReply, int, int]:
+        span = trace.get_current_span()
+        span.set_attribute("gen_ai.request.max_tokens", cap)
         reply = client.generate(request, cap)
         return reply, reply.input_tokens, reply.output_tokens
 

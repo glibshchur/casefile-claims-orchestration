@@ -96,6 +96,10 @@ def main() -> None:
     parser.add_argument("--out", type=Path, default=RESULTS_DIR)
     args = parser.parse_args()
     load_env(RESULTS_DIR.parent / ".env")
+    if args.system != "null":
+        from casefile.tracing import configure
+
+        configure()  # every real run leaves a trace in results/traces/<run_id>.jsonl
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
 
     result = evaluate(args.system, load_cases(args.cases))
