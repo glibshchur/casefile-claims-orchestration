@@ -169,7 +169,6 @@ On 30 test claims: 29 correct at $0.005 per claim. I also built a single-prompt 
 | All 30 runs replay identically with no model calls | `results/replays/2026-12-21-final.txt` |
 | Node paths rebuilt from traces alone match all 30 runs | `make traces RESULTS=...` |
 | Single-prompt baseline: 28 of 30 at $0.0022 | `results/2026-12-21-single-prompt-2.json` |
-| About $1.00 of model spend for the whole build | README |
 
 Avoid: production use, a real insurer or real claims (the data is synthetic; 900 claims a
 day is the scenario); "more accurate than a single prompt" (30 claims can't show it);

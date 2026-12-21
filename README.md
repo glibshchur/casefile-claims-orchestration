@@ -119,8 +119,3 @@ from controls that would wrap a single prompt just as well).
   turned out to be off at "low".
 - **Settle the business rules with an adjuster before building.** "A missing document" meant
   three different things over a week; each change cost a rerun.
-
-## Cost of building it
-
-About $1.00 of Gemini calls in total, every run included. The live API tests cost about a
-cent per run.
