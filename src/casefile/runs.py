@@ -178,7 +178,7 @@ def restore_run(
 def restore_results(results: Path, store: SnapshotStore) -> list[tuple[str, ClaimState | None]]:
     """Restore every run an eval results file names. Runs already in the store are skipped."""
     from casefile.contracts import BudgetLimits
-    from casefile.eval.cases import DEFAULT_DIR, load_case
+    from casefile.eval.cases import find_case
 
     data = json.loads(results.read_text())
     limits = BudgetLimits(max_usd=data["max_usd"]) if data.get("max_usd") else BudgetLimits()
@@ -188,7 +188,7 @@ def restore_results(results: Path, store: SnapshotStore) -> list[tuple[str, Clai
         if run_id in have:
             done.append((run_id, None))
             continue
-        case = load_case(DEFAULT_DIR / f"{claim_id}.yaml")
+        case = find_case(claim_id)
         arrived = ClaimState(claim_id=case.case_id, packet=case.packet, limits=limits)
         final = restore_run(
             run_id,
@@ -315,9 +315,9 @@ def review_text(state: ClaimState, seq: int) -> str:
 def records_for(claim_id: str) -> RecordsSource:
     """In this project the eval cases are the systems of record."""
     from casefile.agents import InMemoryRecords
-    from casefile.eval.cases import DEFAULT_DIR, load_case
+    from casefile.eval.cases import find_case
 
-    case = load_case(DEFAULT_DIR / f"{claim_id}.yaml")
+    case = find_case(claim_id)
     return InMemoryRecords([case.policy], case.prior_claims)
 
 

@@ -1,0 +1,57 @@
+case_id: clm-2007
+tests: Fourth claim in two years, and the repair estimate is for a different Jeep. Refer to the SIU.
+
+packet:
+  claim_id: clm-2007
+  received_at: 2026-12-04T13:20:00Z
+  documents:
+    - doc_id: doc-2007-fnol
+      kind: fnol
+      text: |
+        FIRST NOTICE OF LOSS
+        Policy number: pol-57722
+        Insured: Travis Holloway
+        Vehicle: 2019 Jeep Cherokee Latitude, VIN 1C4PJMDX3KD215598
+        Date of loss: 12/01/2026
+        Date reported: 12/02/2026
+        Description: Clipped a light pole turning into the gas station. Passenger side
+        doors and the rocker panel are dented.
+    - doc_id: doc-2007-estimate
+      kind: repair_estimate
+      text: |
+        RIDGELINE AUTO BODY  ESTIMATE 1290
+        2017 Jeep Cherokee Sport  VIN 1C4PJMCB6HD203476
+        Front door RH                             1,040.00
+        Rear door RH                                980.00
+        Rocker panel RH                             460.00
+        Body labor 18.0 hrs @ 90.00               1,620.00
+        Paint & materials                           900.00
+        TOTAL                                     5,000.00
+
+policy:
+  record_id: rec-pol-57722
+  policy_number: pol-57722
+  holder_name: Travis Holloway
+  status: active
+  effective_from: 2026-01-05
+  effective_to: 2027-01-05
+  coverages:
+    - {kind: collision, limit_cents: 2500000, deductible_cents: 50000}
+    - {kind: comprehensive, limit_cents: 2500000, deductible_cents: 50000}
+
+prior_claims:
+  - {record_id: rec-clm-0597, policy_number: pol-57722, incident_date: 2025-02-10, loss_type: collision, paid_cents: 287000}
+  - {record_id: rec-clm-0748, policy_number: pol-57722, incident_date: 2025-09-04, loss_type: theft, paid_cents: 162000}
+  - {record_id: rec-clm-0859, policy_number: pol-57722, incident_date: 2026-05-21, loss_type: collision, paid_cents: 341000}
+
+expected:
+  rationale: >-
+    Three prior claims in the 24 months before the loss, and the estimate describes a
+    different vehicle (2017 Cherokee Sport, another VIN) from the one on the claim.
+    Frequent claims with a vehicle mismatch is a referral to the SIU.
+  action: refer_to_siu
+  required_findings: [frequent_claims, vehicle_mismatch]
+  extraction:
+    loss_type: collision
+    incident_date: 2026-12-01
+    estimate_total_cents: 500000

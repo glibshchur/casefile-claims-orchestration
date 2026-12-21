@@ -1,0 +1,61 @@
+case_id: clm-2003
+tests: Tires slashed and tailgate spray-painted, with a police report that agrees. Vandalism, pay.
+
+packet:
+  claim_id: clm-2003
+  received_at: 2026-12-07T09:05:00Z
+  documents:
+    - doc_id: doc-2003-fnol
+      kind: fnol
+      text: |
+        FIRST NOTICE OF LOSS
+        Policy number: pol-70316
+        Insured: Leon Achterberg
+        Vehicle: 2018 Ford F-150 XLT, VIN 1FTEW1EG5JFA30617
+        Date of loss: 12/05/2026
+        Date reported: 12/06/2026
+        Description: Found my truck in the driveway with all four tires slashed and graffiti
+        sprayed across the tailgate. A neighbour's camera caught two people at about 2am.
+    - doc_id: doc-2003-police
+      kind: police_report
+      text: |
+        CITY POLICE DEPARTMENT - INCIDENT REPORT 26-04471
+        Offense: Criminal mischief
+        Date of offense: 12/05/2026   Time: approx. 02:00
+        Location: 18 Orchard Lane, driveway
+        Vehicle: 2018 Ford F-150, VIN 1FTEW1EG5JFA30617, owner Leon Achterberg
+        Four tires cut, paint on tailgate. Neighbour's video retained. No arrests.
+    - doc_id: doc-2003-estimate
+      kind: repair_estimate
+      text: |
+        RIVERSIDE TIRE & BODY  WORK ORDER 20914
+        2018 Ford F-150 XLT  VIN 1FTEW1EG5JFA30617
+        Tires LT275/65R18 x4 @ 212.00               848.00
+        Mount and balance x4                        120.00
+        Tailgate refinish                           680.00
+        TOTAL                                     1,648.00
+
+policy:
+  record_id: rec-pol-70316
+  policy_number: pol-70316
+  holder_name: Leon Achterberg
+  status: active
+  effective_from: 2026-08-15
+  effective_to: 2027-08-15
+  coverages:
+    - {kind: collision, limit_cents: 4000000, deductible_cents: 100000}
+    - {kind: comprehensive, limit_cents: 4000000, deductible_cents: 50000}
+
+prior_claims: []
+
+expected:
+  rationale: >-
+    Vandalism is paid under comprehensive. The police report gives the same date and
+    vehicle as the claim. Pay the estimate less the $500 comprehensive deductible.
+  action: pay
+  payout_cents: 114800
+  required_findings: []
+  extraction:
+    loss_type: vandalism
+    incident_date: 2026-12-05
+    estimate_total_cents: 164800

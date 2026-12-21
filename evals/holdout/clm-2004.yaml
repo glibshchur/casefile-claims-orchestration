@@ -1,0 +1,61 @@
+case_id: clm-2004
+tests: An older car on a low collision limit; the estimate is above it. Pay the limit less the deductible.
+
+packet:
+  claim_id: clm-2004
+  received_at: 2026-11-26T14:50:00Z
+  documents:
+    - doc_id: doc-2004-fnol
+      kind: fnol
+      text: |
+        FIRST NOTICE OF LOSS
+        Policy number: pol-38154
+        Insured: Priya Raman
+        Vehicle: 2014 Mazda Mazda3 i Touring, VIN JM1BM1V79E1176023
+        Date of loss: 11/23/2026
+        Date reported: 11/24/2026
+        Description: I didn't stop in time on wet pavement and ran into the back of a
+        pickup at the light on Fifth and Main. Front end badly damaged, radiator leaking.
+        Nobody was hurt.
+    - doc_id: doc-2004-estimate
+      kind: repair_estimate
+      text: |
+        FIFTH STREET COLLISION  EST 2026-1187
+        2014 Mazda3 i Touring  VIN JM1BM1V79E1176023
+        Front bumper cover                          640.00
+        Front bumper reinforcement                  310.00
+        Hood                                        720.00
+        Fender LH                                   650.00
+        Headlamp assemblies x2 @ 410.00             820.00
+        Radiator                                    540.00
+        A/C condenser                               380.00
+        Body labor 32.0 hrs @ 88.00               2,816.00
+        Paint & materials                         1,104.00
+        Sublet: wheel alignment                     140.00
+        Shop supplies                               300.00
+        TOTAL                                     8,420.00
+
+policy:
+  record_id: rec-pol-38154
+  policy_number: pol-38154
+  holder_name: Priya Raman
+  status: active
+  effective_from: 2026-04-01
+  effective_to: 2027-04-01
+  coverages:
+    - {kind: collision, limit_cents: 600000, deductible_cents: 50000}
+    - {kind: comprehensive, limit_cents: 600000, deductible_cents: 50000}
+
+prior_claims: []
+
+expected:
+  rationale: >-
+    The $8,420 estimate is above the $6,000 collision limit, so over_limit is a finding,
+    but it doesn't stop payment. The payout is capped: $6,000 less the $500 deductible.
+  action: pay
+  payout_cents: 550000
+  required_findings: [over_limit]
+  extraction:
+    loss_type: collision
+    incident_date: 2026-11-23
+    estimate_total_cents: 842000

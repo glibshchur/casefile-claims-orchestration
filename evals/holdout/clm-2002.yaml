@@ -1,0 +1,61 @@
+case_id: clm-2002
+tests: Hail dents on the roof and hood, confirmed by an adjuster. Weather is comprehensive, pay.
+
+packet:
+  claim_id: clm-2002
+  received_at: 2026-11-18T10:25:00Z
+  documents:
+    - doc_id: doc-2002-fnol
+      kind: fnol
+      text: |
+        FIRST NOTICE OF LOSS
+        Policy number: pol-62047
+        Insured: Rafael Dominguez
+        Vehicle: 2020 Subaru Outback Premium, VIN 4S4BTANC5L3198264
+        Date of loss: 11/14/2026
+        Date reported: 11/15/2026
+        Description: Hailstorm in the afternoon while the car was in the open lot at the
+        stadium. Dozens of dents on the roof and hood, and the sunroof glass is cracked.
+    - doc_id: doc-2002-notes
+      kind: adjuster_notes
+      text: |
+        Field inspection 11/17/2026. Hail event on 11/14/2026 confirmed by the weather
+        service for this area. Roughly 60 dents on the roof, 25 on the hood, sunroof
+        glass cracked. Damage consistent with hail. Estimate reviewed, reasonable.
+    - doc_id: doc-2002-estimate
+      kind: repair_estimate
+      text: |
+        DENT DOCTORS PDR  ESTIMATE 7741
+        2020 Subaru Outback  VIN 4S4BTANC5L3198264
+        Paintless dent repair, roof               2,400.00
+        Paintless dent repair, hood               1,150.00
+        Sunroof glass                               780.00
+        R&I headliner and trim 6.0 hrs @ 85.00      510.00
+        TOTAL                                     4,840.00
+
+policy:
+  record_id: rec-pol-62047
+  policy_number: pol-62047
+  holder_name: Rafael Dominguez
+  status: active
+  effective_from: 2026-02-20
+  effective_to: 2027-02-20
+  coverages:
+    - {kind: collision, limit_cents: 3500000, deductible_cents: 100000}
+    - {kind: comprehensive, limit_cents: 4000000, deductible_cents: 25000}
+
+prior_claims:
+  - {record_id: rec-clm-0702, policy_number: pol-62047, incident_date: 2023-06-11, loss_type: glass, paid_cents: 41000}
+
+expected:
+  rationale: >-
+    Hail is a weather loss, paid under comprehensive with its $250 deductible, not the
+    $1,000 collision one. The adjuster confirms the storm and the damage. One prior claim,
+    older than 24 months. Pay the estimate less $250.
+  action: pay
+  payout_cents: 459000
+  required_findings: []
+  extraction:
+    loss_type: weather
+    incident_date: 2026-11-14
+    estimate_total_cents: 484000

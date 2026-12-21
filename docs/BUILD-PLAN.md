@@ -24,8 +24,8 @@ the termination conditions are written and tested before any agent makes a model
 | 13 | How-to video | A walkthrough recorded from the real UI being used, and the explainer's gate scene redrawn to match it | Every screen in the videos is a screen that exists. | done |
 | 14 | Dates as facts | The extractor reads every date with the document that states it; code compares them (loss dates that disagree, an estimate or inspection dated before the loss) | The claim the graph kept getting wrong turned on comparing two dates, left to a model. Same rule as the payout: the model reads, code computes. | done |
 | 15 | Reviewer notes | A notes field at the top of the reviewer's verdict, written before the decision | Field order is generation order. The reviewer's thinking belongs in its contract, not in a provider setting that can be off. | done |
-| 16 | Held-out claims | New test claims written after the prompts are frozen, never used to change a prompt | The first 30 were written alongside the rules, so they can't show how the system does on claims nobody tuned for. | next |
-| 17 | Repeated runs | Every setup run three times, mean and spread reported; each reviewer send-back graded right or wrong | One run per setup can't separate 27 from 29, and the reviewer's precision has never been measured. | |
+| 16 | Held-out claims | New test claims written after the prompts are frozen, never used to change a prompt | The first 30 were written alongside the rules, so they can't show how the system does on claims nobody tuned for. | done |
+| 17 | Repeated runs | Every setup run three times, mean and spread reported; each reviewer send-back graded right or wrong | One run per setup can't separate 27 from 29, and the reviewer's precision has never been measured. | next |
 | 18 | Refresh | New numbers in the README, TRADEOFF, chart and screenshots; `make restore` points at the new runs | Steps 14 and 15 change what the model is asked, so the old recordings no longer replay under the new code. They stay as the record of the first version. | |
 
 ## Decisions
@@ -673,3 +673,19 @@ since none were recorded, and each review a note saying it predates notes. Nothi
 and the decisions are untouched. All 2,019 snapshots in the local database open this way
 (checked 2026-12-21). Replaying one still needs the code it was recorded with, since the
 model was asked different questions.
+
+**Twelve held-out claims (step 16).** Written after the prompts were frozen at `6f752d7`, in
+[`evals/holdout/`](../evals/holdout/), whose README holds the rule: no prompt changes because
+of their results, or the set is spent. Same mix as the first 30 (6 pay, 2 deny, 2 refer,
+2 request documents), new situations, and every answer key passes the same checks: payouts
+computed by the payout code, the rule order, and every finding code can decide from the
+records.
+
+Reading each claim as an adjuster would found three accidental ambiguities before any run:
+two repair shops named after the insured (a fraud signal the rules don't mention), and a
+shopping cart blown into a car, which could be read as collision or as weather. All three
+were rewritten. That's the check a second author would do better; the README says this set
+has one author.
+
+Restore, the review UI and replay find a claim in either set by its id (`find_case`), and an
+eval run on the held-out set is saved with `-holdout` in its name.

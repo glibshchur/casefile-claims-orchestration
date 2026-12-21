@@ -1,0 +1,51 @@
+case_id: clm-2005
+tests: Vandalism on a policy with collision cover only. Real damage, active policy, not covered.
+
+packet:
+  claim_id: clm-2005
+  received_at: 2026-12-10T11:30:00Z
+  documents:
+    - doc_id: doc-2005-fnol
+      kind: fnol
+      text: |
+        FIRST NOTICE OF LOSS
+        Policy number: pol-44609
+        Insured: Marcus Feld
+        Vehicle: 2016 Chevrolet Malibu LT, VIN 1G1ZE5ST3GF241739
+        Date of loss: 12/08/2026
+        Date reported: 12/09/2026
+        Description: Someone keyed both sides of my car and kicked off the passenger
+        mirror while it was parked at the train station.
+    - doc_id: doc-2005-estimate
+      kind: repair_estimate
+      text: |
+        STATION ROAD AUTO BODY  ESTIMATE 4402
+        2016 Chevrolet Malibu LT  VIN 1G1ZE5ST3GF241739
+        Outside mirror RH                           265.00
+        Refinish LH side (2 doors, fender, QP)      980.00
+        Refinish RH side (2 doors, fender, QP)      980.00
+        Labor 6.0 hrs @ 90.00                       540.00
+        TOTAL                                     2,765.00
+
+policy:
+  record_id: rec-pol-44609
+  policy_number: pol-44609
+  holder_name: Marcus Feld
+  status: active
+  effective_from: 2026-05-12
+  effective_to: 2027-05-12
+  coverages:
+    - {kind: collision, limit_cents: 2000000, deductible_cents: 100000}
+
+prior_claims: []
+
+expected:
+  rationale: >-
+    Vandalism is a comprehensive loss and this policy carries collision cover only. The
+    policy is active and the damage is real, but the loss isn't covered. Deny.
+  action: deny
+  required_findings: [not_covered]
+  extraction:
+    loss_type: vandalism
+    incident_date: 2026-12-08
+    estimate_total_cents: 276500

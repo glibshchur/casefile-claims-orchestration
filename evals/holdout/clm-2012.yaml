@@ -1,0 +1,63 @@
+case_id: clm-2012
+tests: A catalytic converter stolen overnight, with a police report. Theft of a part is still theft; pay under comprehensive.
+
+packet:
+  claim_id: clm-2012
+  received_at: 2026-12-11T08:50:00Z
+  documents:
+    - doc_id: doc-2012-fnol
+      kind: fnol
+      text: |
+        FIRST NOTICE OF LOSS
+        Policy number: pol-35562
+        Insured: Ethan Kowalczyk
+        Vehicle: 2015 Toyota Prius Two, VIN JTDKN3DU5F0412398
+        Date of loss: 12/09/2026
+        Date reported: 12/10/2026
+        Description: Started the car in the apartment lot and it roared. Someone sawed off
+        the catalytic converter. Reported it to the police the same morning.
+    - doc_id: doc-2012-police
+      kind: police_report
+      text: |
+        CITY POLICE DEPARTMENT - THEFT REPORT 26-05128
+        Offense: Theft of vehicle parts
+        Date of offense: 12/09/2026
+        Location: Maple Court Apartments, lot B
+        Vehicle: 2015 Toyota Prius, VIN JTDKN3DU5F0412398, owner Ethan Kowalczyk
+        Catalytic converter removed. Third in this lot this month.
+    - doc_id: doc-2012-estimate
+      kind: repair_estimate
+      text: |
+        GREENLINE MUFFLER & EXHAUST  QUOTE 4417
+        2015 Toyota Prius Two  VIN JTDKN3DU5F0412398
+        Catalytic converter, direct fit           1,480.00
+        Exhaust pipe section                        260.00
+        Oxygen sensor                               190.00
+        Labor 3.5 hrs @ 96.00                       336.00
+        TOTAL                                     2,266.00
+
+policy:
+  record_id: rec-pol-35562
+  policy_number: pol-35562
+  holder_name: Ethan Kowalczyk
+  status: active
+  effective_from: 2026-07-20
+  effective_to: 2027-07-20
+  coverages:
+    - {kind: collision, limit_cents: 2000000, deductible_cents: 50000}
+    - {kind: comprehensive, limit_cents: 2000000, deductible_cents: 25000}
+
+prior_claims: []
+
+expected:
+  rationale: >-
+    A stolen part is a theft loss, paid under comprehensive. The police report the rules
+    require for theft is in the file and agrees with the claim. Pay the estimate less the
+    $250 comprehensive deductible.
+  action: pay
+  payout_cents: 201600
+  required_findings: []
+  extraction:
+    loss_type: theft
+    incident_date: 2026-12-09
+    estimate_total_cents: 226600

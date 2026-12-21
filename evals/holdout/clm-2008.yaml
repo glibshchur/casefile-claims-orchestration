@@ -1,0 +1,66 @@
+case_id: clm-2008
+tests: Frequent claims, and the police report dates the collision four days after the claim form does. Refer.
+
+packet:
+  claim_id: clm-2008
+  received_at: 2026-11-19T10:40:00Z
+  documents:
+    - doc_id: doc-2008-fnol
+      kind: fnol
+      text: |
+        FIRST NOTICE OF LOSS
+        Policy number: pol-83390
+        Insured: Diane Okonkwo
+        Vehicle: 2020 Nissan Altima SR, VIN 1N4BL4CV8LC184420
+        Date of loss: 11/12/2026
+        Date reported: 11/17/2026
+        Description: Another car ran the stop sign at Elm and Quarry and hit my front
+        passenger side. Police came to the scene.
+    - doc_id: doc-2008-police
+      kind: police_report
+      text: |
+        COUNTY SHERIFF - CRASH REPORT 26-CR-3307
+        Date of collision: 11/16/2026   Time: 17:40
+        Location: Elm Rd at Quarry Ln
+        Unit 1: 2020 Nissan Altima, VIN 1N4BL4CV8LC184420, driver Diane Okonkwo
+        Unit 2: 2012 Ford Focus, driver cited for failure to stop
+        Damage to Unit 1: front RH quarter.
+    - doc_id: doc-2008-estimate
+      kind: repair_estimate
+      text: |
+        QUARRY HILL COLLISION  ESTIMATE QH-0882
+        2020 Nissan Altima SR  VIN 1N4BL4CV8LC184420
+        Fender RH                                   610.00
+        Front bumper cover                          590.00
+        Headlamp RH                                 480.00
+        Body labor 14.0 hrs @ 92.00               1,288.00
+        Paint & materials                           722.00
+        TOTAL                                     3,690.00
+
+policy:
+  record_id: rec-pol-83390
+  policy_number: pol-83390
+  holder_name: Diane Okonkwo
+  status: active
+  effective_from: 2026-07-01
+  effective_to: 2027-07-01
+  coverages:
+    - {kind: collision, limit_cents: 3000000, deductible_cents: 50000}
+    - {kind: comprehensive, limit_cents: 3000000, deductible_cents: 50000}
+
+prior_claims:
+  - {record_id: rec-clm-0634, policy_number: pol-83390, incident_date: 2025-04-02, loss_type: collision, paid_cents: 198000}
+  - {record_id: rec-clm-0790, policy_number: pol-83390, incident_date: 2025-11-19, loss_type: vandalism, paid_cents: 76000}
+  - {record_id: rec-clm-0874, policy_number: pol-83390, incident_date: 2026-06-08, loss_type: collision, paid_cents: 254000}
+
+expected:
+  rationale: >-
+    The claim form dates the loss 11/12, the police report 11/16: the documents disagree
+    about when it happened. With three prior claims in 24 months that's frequent claims
+    plus a date inconsistency, so refer to the SIU, whichever date is right.
+  action: refer_to_siu
+  required_findings: [frequent_claims, date_inconsistency]
+  extraction:
+    loss_type: collision
+    incident_date: 2026-11-12
+    estimate_total_cents: 369000

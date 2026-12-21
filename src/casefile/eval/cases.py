@@ -28,6 +28,8 @@ from casefile.contracts.base import Cents, Contract, Identifier, LongText, Short
 from casefile.contracts.rules import payout_ceiling
 
 DEFAULT_DIR = Path(__file__).resolve().parents[3] / "evals" / "cases"
+# Written after the prompts were frozen (step 16) and never used to change one: see its README.
+HOLDOUT_DIR = DEFAULT_DIR.parent / "holdout"
 
 
 class ExpectedExtraction(Contract):
@@ -82,6 +84,15 @@ class Case(Contract):
 
 def load_case(path: Path) -> Case:
     return Case.model_validate(yaml.safe_load(path.read_text()))
+
+
+def find_case(claim_id: str) -> Case:
+    """A case by its id, from either set. The ids don't overlap (clm-10xx and clm-20xx)."""
+    for directory in (DEFAULT_DIR, HOLDOUT_DIR):
+        path = directory / f"{claim_id}.yaml"
+        if path.exists():
+            return load_case(path)
+    raise FileNotFoundError(f"no eval case {claim_id}")
 
 
 def load_cases(directory: Path = DEFAULT_DIR) -> list[Case]:

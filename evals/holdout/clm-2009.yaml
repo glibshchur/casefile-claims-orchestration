@@ -1,0 +1,53 @@
+case_id: clm-2009
+tests: The estimate gives a different model year for the same VIN. No prior claims; ask, don't refer.
+
+packet:
+  claim_id: clm-2009
+  received_at: 2026-12-11T12:00:00Z
+  documents:
+    - doc_id: doc-2009-fnol
+      kind: fnol
+      text: |
+        FIRST NOTICE OF LOSS
+        Policy number: pol-66158
+        Insured: Owen Brandt
+        Vehicle: 2018 Toyota RAV4 XLE, VIN 2T3RFREV8JW712845
+        Date of loss: 12/09/2026
+        Date reported: 12/10/2026
+        Description: Slid on ice in my own driveway and hit the garage door frame. Front
+        bumper and grille broken.
+    - doc_id: doc-2009-estimate
+      kind: repair_estimate
+      text: |
+        LAKEVIEW AUTO BODY  ESTIMATE 3375
+        2020 Toyota RAV4 XLE  VIN 2T3RFREV8JW712845
+        Front bumper cover                          560.00
+        Grille assembly                             340.00
+        Body labor 7.0 hrs @ 88.00                  616.00
+        Paint & materials                           410.00
+        TOTAL                                     1,926.00
+
+policy:
+  record_id: rec-pol-66158
+  policy_number: pol-66158
+  holder_name: Owen Brandt
+  status: active
+  effective_from: 2026-09-01
+  effective_to: 2027-09-01
+  coverages:
+    - {kind: collision, limit_cents: 3000000, deductible_cents: 50000}
+    - {kind: comprehensive, limit_cents: 3000000, deductible_cents: 25000}
+
+prior_claims: []
+
+expected:
+  rationale: >-
+    The claim says a 2018 RAV4 and the estimate a 2020, with the same VIN. The documents
+    describe different vehicles by year, so it's a vehicle mismatch. With no prior claims
+    it's a paperwork question: request corrected documents before paying.
+  action: request_documents
+  required_findings: [vehicle_mismatch]
+  extraction:
+    loss_type: collision
+    incident_date: 2026-12-09
+    estimate_total_cents: 192600

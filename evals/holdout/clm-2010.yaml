@@ -1,0 +1,61 @@
+case_id: clm-2010
+tests: An adjuster's photo review finds the estimate far above the visible damage. Ask for an independent appraisal.
+
+packet:
+  claim_id: clm-2010
+  received_at: 2026-12-01T09:45:00Z
+  documents:
+    - doc_id: doc-2010-fnol
+      kind: fnol
+      text: |
+        FIRST NOTICE OF LOSS
+        Policy number: pol-40275
+        Insured: Grace Mbeki
+        Vehicle: 2021 Volkswagen Jetta S, VIN 3VWC57BU4MM042318
+        Date of loss: 11/27/2026
+        Date reported: 11/28/2026
+        Description: Pulling out of a tight spot at a friend's house I clipped a fence
+        post with the front left fender. It's dented.
+    - doc_id: doc-2010-estimate
+      kind: repair_estimate
+      text: |
+        PREMIER EURO COLLISION  ESTIMATE PE-5512
+        2021 Volkswagen Jetta S  VIN 3VWC57BU4MM042318
+        Fender LF (replace)                         720.00
+        Hood (replace)                            1,150.00
+        Headlamp assemblies x2 @ 690.00           1,380.00
+        Body labor 18.0 hrs @ 95.00               1,710.00
+        Paint & materials                           940.00
+        TOTAL                                     5,900.00
+    - doc_id: doc-2010-notes
+      kind: adjuster_notes
+      text: |
+        Desk review 11/30/2026 of the claimant's photos. Single dent in the front left
+        fender, paint intact. Hood and both headlamps undamaged in every photo. Fender
+        repairs like this usually run $700-1,100 on this model. The estimate is far
+        above that; get an independent appraisal before paying.
+
+policy:
+  record_id: rec-pol-40275
+  policy_number: pol-40275
+  holder_name: Grace Mbeki
+  status: active
+  effective_from: 2026-03-15
+  effective_to: 2027-03-15
+  coverages:
+    - {kind: collision, limit_cents: 2500000, deductible_cents: 50000}
+    - {kind: comprehensive, limit_cents: 2500000, deductible_cents: 50000}
+
+prior_claims: []
+
+expected:
+  rationale: >-
+    The adjuster's note says the estimate is far above what this damage usually costs and
+    lists parts with no visible damage. That's estimate_above_benchmark, so request an
+    independent appraisal instead of paying.
+  action: request_documents
+  required_findings: [estimate_above_benchmark]
+  extraction:
+    loss_type: collision
+    incident_date: 2026-11-27
+    estimate_total_cents: 590000

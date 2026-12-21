@@ -1,0 +1,54 @@
+case_id: clm-2001
+tests: A parked car sideswiped by a delivery van whose driver left a note. Clean collision, pay.
+
+packet:
+  claim_id: clm-2001
+  received_at: 2026-12-03T15:10:00Z
+  documents:
+    - doc_id: doc-2001-fnol
+      kind: fnol
+      text: |
+        FIRST NOTICE OF LOSS
+        Policy number: pol-51830
+        Insured: Hannah Whitfield
+        Vehicle: 2022 Honda Accord EX, VIN 1HGCV1F34NA041857
+        Date of loss: 12/02/2026
+        Date reported: 12/03/2026
+        Description: My car was parked on Larch Street outside my office. A delivery van
+        scraped along the driver's side while squeezing past and the driver left a note
+        under my wiper with his company's details. Driver's door and mirror damaged.
+    - doc_id: doc-2001-estimate
+      kind: repair_estimate
+      text: |
+        NORTHGATE BODY WORKS  ESTIMATE NB-3318
+        2022 Honda Accord EX  VIN 1HGCV1F34NA041857
+        Door shell LF                               890.00
+        Outside mirror LH, power, heated            310.00
+        Body labor 12.5 hrs @ 92.00               1,150.00
+        Paint & materials                           640.00
+        TOTAL                                     2,990.00
+
+policy:
+  record_id: rec-pol-51830
+  policy_number: pol-51830
+  holder_name: Hannah Whitfield
+  status: active
+  effective_from: 2026-06-01
+  effective_to: 2027-06-01
+  coverages:
+    - {kind: collision, limit_cents: 3000000, deductible_cents: 50000}
+    - {kind: comprehensive, limit_cents: 3000000, deductible_cents: 25000}
+
+prior_claims: []
+
+expected:
+  rationale: >-
+    Active policy, a collision loss within the collision limit, no prior claims and no
+    conflict between the documents. Pay the estimate less the $500 collision deductible.
+  action: pay
+  payout_cents: 249000
+  required_findings: []
+  extraction:
+    loss_type: collision
+    incident_date: 2026-12-02
+    estimate_total_cents: 299000

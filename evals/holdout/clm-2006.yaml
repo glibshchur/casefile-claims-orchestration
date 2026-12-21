@@ -1,0 +1,52 @@
+case_id: clm-2006
+tests: The policy was cancelled at the holder's request three weeks before the loss. Only the record shows it.
+
+packet:
+  claim_id: clm-2006
+  received_at: 2026-11-24T16:15:00Z
+  documents:
+    - doc_id: doc-2006-fnol
+      kind: fnol
+      text: |
+        FIRST NOTICE OF LOSS
+        Policy number: pol-29871
+        Insured: Sofia Lindgren
+        Vehicle: 2021 Kia Forte LXS, VIN 3KPF24AD5ME329174
+        Date of loss: 11/22/2026
+        Date reported: 11/23/2026
+        Description: Backed into a concrete bollard at the grocery store. Rear bumper
+        cracked and the tailgate trim is pushed in.
+    - doc_id: doc-2006-estimate
+      kind: repair_estimate
+      text: |
+        WESTSIDE AUTO BODY  EST W-6620
+        2021 Kia Forte LXS  VIN 3KPF24AD5ME329174
+        Rear bumper cover                           540.00
+        Rear trim panel                             210.00
+        Body labor 9.0 hrs @ 90.00                  810.00
+        Paint & materials                           700.00
+        TOTAL                                     2,260.00
+
+policy:
+  record_id: rec-pol-29871
+  policy_number: pol-29871
+  holder_name: Sofia Lindgren
+  status: cancelled
+  effective_from: 2026-03-01
+  effective_to: 2026-10-31
+  coverages:
+    - {kind: collision, limit_cents: 2500000, deductible_cents: 50000}
+    - {kind: comprehensive, limit_cents: 2500000, deductible_cents: 50000}
+
+prior_claims: []
+
+expected:
+  rationale: >-
+    The policy was cancelled and its cover ended on 10/31/2026, before the 11/22 loss.
+    Nothing in the claim documents says so; only the policy record does. Deny.
+  action: deny
+  required_findings: [policy_not_in_force]
+  extraction:
+    loss_type: collision
+    incident_date: 2026-11-22
+    estimate_total_cents: 226000

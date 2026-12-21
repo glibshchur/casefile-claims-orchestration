@@ -1,0 +1,67 @@
+case_id: clm-2011
+tests: Three prior claims in two years, but the police report agrees on everything. A finding, not a referral. Pay.
+
+packet:
+  claim_id: clm-2011
+  received_at: 2026-12-08T14:05:00Z
+  documents:
+    - doc_id: doc-2011-fnol
+      kind: fnol
+      text: |
+        FIRST NOTICE OF LOSS
+        Policy number: pol-91437
+        Insured: Bethany Collins
+        Vehicle: 2019 Honda CR-V EX, VIN 2HKRW2H55KH619027
+        Date of loss: 12/04/2026
+        Date reported: 12/05/2026
+        Description: Rear-ended in stop-and-go traffic on the highway on-ramp. The other
+        driver admitted fault to the officer.
+    - doc_id: doc-2011-police
+      kind: police_report
+      text: |
+        STATE PATROL - CRASH REPORT SP-26-11873
+        Date of collision: 12/04/2026   Time: 08:20
+        Location: I-84 eastbound on-ramp, exit 12
+        Unit 1: 2019 Honda CR-V, VIN 2HKRW2H55KH619027, driver Bethany Collins
+        Unit 2: 2015 Toyota Tacoma, driver cited for following too closely
+        Damage to Unit 1: rear.
+    - doc_id: doc-2011-estimate
+      kind: repair_estimate
+      text: |
+        EXIT 12 COLLISION CENTER  ESTIMATE 66104
+        2019 Honda CR-V EX  VIN 2HKRW2H55KH619027
+        Rear bumper cover                           610.00
+        Rear bumper absorber                        145.00
+        Liftgate                                    980.00
+        Body labor 10.0 hrs @ 92.00                 920.00
+        Paint & materials                           490.00
+        TOTAL                                     3,145.00
+
+policy:
+  record_id: rec-pol-91437
+  policy_number: pol-91437
+  holder_name: Bethany Collins
+  status: active
+  effective_from: 2026-10-01
+  effective_to: 2027-10-01
+  coverages:
+    - {kind: collision, limit_cents: 3000000, deductible_cents: 100000}
+    - {kind: comprehensive, limit_cents: 3000000, deductible_cents: 50000}
+
+prior_claims:
+  - {record_id: rec-clm-0611, policy_number: pol-91437, incident_date: 2025-03-14, loss_type: glass, paid_cents: 38000}
+  - {record_id: rec-clm-0739, policy_number: pol-91437, incident_date: 2025-10-02, loss_type: collision, paid_cents: 205000}
+  - {record_id: rec-clm-0852, policy_number: pol-91437, incident_date: 2026-04-27, loss_type: weather, paid_cents: 312000}
+
+expected:
+  rationale: >-
+    Three prior claims in the 24 months before the loss make frequent_claims a finding,
+    but nothing else is off: the police report agrees on the date and the vehicle.
+    Frequent claims alone doesn't stop payment. Pay the estimate less the $1,000 deductible.
+  action: pay
+  payout_cents: 214500
+  required_findings: [frequent_claims]
+  extraction:
+    loss_type: collision
+    incident_date: 2026-12-04
+    estimate_total_cents: 314500

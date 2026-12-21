@@ -32,11 +32,12 @@ from casefile.contracts import (
     Vehicle,
 )
 from casefile.contracts.records import coverage_kind_for
-from casefile.eval.cases import DEFAULT_DIR, Case, load_cases
+from casefile.eval.cases import DEFAULT_DIR, HOLDOUT_DIR, Case, find_case, load_cases
 from casefile.eval.run import evaluate, null_system
 from casefile.eval.scoring import score, summarize
 
 CASES = load_cases()
+HOLDOUT = load_cases(HOLDOUT_DIR)
 BY_ID = {c.case_id: c for c in CASES}
 
 
@@ -97,6 +98,14 @@ def test_the_set_covers_every_action_finding_and_loss_type():
     assert {c.expected.extraction.loss_type for c in CASES} == set(LossType)
 
 
+def test_the_held_out_set_is_separate_and_findable():
+    assert len(HOLDOUT) == 12
+    assert not {c.case_id for c in CASES} & {c.case_id for c in HOLDOUT}
+    assert {c.expected.action for c in HOLDOUT} == set(Action)  # every action, held out too
+    assert find_case("clm-2008") == next(c for c in HOLDOUT if c.case_id == "clm-2008")
+    assert find_case("clm-1025") == BY_ID["clm-1025"]
+
+
 def _action_from_findings(found: set[FindingCode]) -> Action:
     """The triage rules' order, applied to an answer key's own findings."""
     F = FindingCode
@@ -110,12 +119,12 @@ def _action_from_findings(found: set[FindingCode]) -> Action:
     return Action.PAY
 
 
-@pytest.mark.parametrize("case", CASES, ids=lambda c: c.case_id)
+@pytest.mark.parametrize("case", CASES + HOLDOUT, ids=lambda c: c.case_id)
 def test_each_answer_follows_the_rules_from_its_findings(case):
     assert case.expected.action is _action_from_findings(set(case.expected.required_findings))
 
 
-@pytest.mark.parametrize("case", CASES, ids=lambda c: c.case_id)
+@pytest.mark.parametrize("case", CASES + HOLDOUT, ids=lambda c: c.case_id)
 def test_each_answer_agrees_with_what_code_can_compute(case):
     """Findings that code can decide from the records must be in the key exactly when true."""
     x, found = case.expected.extraction, set(case.expected.required_findings)
@@ -153,7 +162,7 @@ def test_answer_key_cannot_pay_on_a_lapsed_policy():
 # --- the two anchors -------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("case", CASES, ids=lambda c: c.case_id)
+@pytest.mark.parametrize("case", CASES + HOLDOUT, ids=lambda c: c.case_id)
 def test_a_perfect_run_passes(case):
     # Also proves each answer key is reachable: the oracle's state obeys every state rule.
     s = score(case, oracle_state(case))

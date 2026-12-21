@@ -156,6 +156,8 @@ def main() -> None:
     args.out.mkdir(parents=True, exist_ok=True)
     # Never overwrite an earlier result from the same day: bad runs stay on record too.
     name = args.system + (f"-ceiling-{args.max_usd}" if args.max_usd is not None else "")
+    if args.cases.resolve() != DEFAULT_DIR.resolve():
+        name += f"-{args.cases.name}"  # e.g. ...-holdout.json, so the two sets never mix
     path = args.out / f"{result['date']}-{name}.json"
     n = 2
     while path.exists():
