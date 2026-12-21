@@ -76,7 +76,12 @@ def human_gate(state: ClaimState) -> ClaimState:
 
 
 def approve() -> ReviewVerdict:
-    return ReviewVerdict(issues=(), decision=ReviewDecision.APPROVE, send_back_to=None)
+    return ReviewVerdict(
+        notes="Facts match; the rules give this action.",
+        issues=(),
+        decision=ReviewDecision.APPROVE,
+        send_back_to=None,
+    )
 
 
 def send_back(
@@ -85,6 +90,7 @@ def send_back(
     field: str | None = "recommendation.payout_cents",
 ) -> ReviewVerdict:
     return ReviewVerdict(
+        notes="Something is off.",
         issues=(ReviewIssue(code=code, field=field, detail="fake complaint"),),
         decision=ReviewDecision.SEND_BACK,
         send_back_to=to,

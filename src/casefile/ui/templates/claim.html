@@ -147,6 +147,7 @@
         <div>
           <p>{% if r.decision.value == "approve" %}<span class="verdict ok">{{ icon("check") }}Approved</span>
           {% else %}<span class="verdict no">Sent back to the {{ r.send_back_to.value }}</span>{% endif %}</p>
+          <p class="muted review-notes">{{ r.notes }}</p>
           {% for i in r.issues %}<p class="issue"><span class="mono">{{ i.code.value }}{% if i.field %} · {{ i.field }}{% endif %}</span>: {{ i.detail }}</p>{% endfor %}
         </div>
       </div>

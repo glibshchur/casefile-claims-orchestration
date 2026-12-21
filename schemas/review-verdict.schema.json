@@ -63,6 +63,12 @@
   },
   "additionalProperties": false,
   "properties": {
+    "notes": {
+      "maxLength": 600,
+      "minLength": 1,
+      "title": "Notes",
+      "type": "string"
+    },
     "issues": {
       "items": {
         "$ref": "#/$defs/ReviewIssue"
@@ -85,6 +91,7 @@
     }
   },
   "required": [
+    "notes",
     "issues",
     "decision",
     "send_back_to"

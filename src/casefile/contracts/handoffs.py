@@ -178,6 +178,9 @@ class ReviewDecision(StrEnum):
 
 
 class ReviewVerdict(Contract):
+    # First, so the reviewer works the claim through before it decides (rule 1 above). Without
+    # a place to think, it thought inside an issue's detail and ran past that field's limit.
+    notes: LongText
     issues: tuple[ReviewIssue, ...]
     decision: ReviewDecision
     send_back_to: ReviewTarget | None

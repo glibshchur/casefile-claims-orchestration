@@ -31,7 +31,27 @@ from casefile.contracts.packet import ClaimPacket
 from casefile.contracts.records import PolicyRecord, PriorClaim
 from casefile.contracts.rules import payout_ceiling
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
+
+
+def _upgrade_from_v1(data: dict[str, Any]) -> dict[str, Any]:
+    """Version 2 added an extraction's document_dates and a review's notes (steps 14 and 15).
+
+    Snapshots stored before then still open: the dates become an empty list, since those
+    extractions never recorded any, and each review says plainly that it had no notes.
+    Nothing is invented. Replaying such a run needs the code it was recorded with.
+    """
+    data = dict(data, schema_version=2)
+    if isinstance(data.get("extraction"), dict):
+        data["extraction"] = {**data["extraction"], "document_dates": []}
+    data["reviews"] = [
+        {"notes": V1_REVIEW_NOTES, **r} if isinstance(r, dict) else r
+        for r in data.get("reviews") or ()
+    ]
+    return data
+
+
+V1_REVIEW_NOTES = "Reviewed before verdicts carried notes (schema version 1)."
 
 
 class NodeName(StrEnum):
@@ -83,7 +103,7 @@ class Usage(Contract):
 
 
 class ClaimState(Contract):
-    schema_version: Literal[1] = SCHEMA_VERSION
+    schema_version: Literal[2] = SCHEMA_VERSION
     claim_id: Identifier
     packet: ClaimPacket
     limits: BudgetLimits = BudgetLimits()
@@ -108,6 +128,13 @@ class ClaimState(Contract):
 
     status: RunStatus = RunStatus.RUNNING
     halt_reason: HaltReason | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _upgrade(cls, data: Any) -> Any:
+        if isinstance(data, dict) and data.get("schema_version") == 1:
+            return _upgrade_from_v1(data)
+        return data
 
     def evolve(self, **changes: Any) -> ClaimState:
         """Return a new state with ``changes`` applied, re-validated as a whole."""

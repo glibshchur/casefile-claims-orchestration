@@ -23,8 +23,8 @@ the termination conditions are written and tested before any agent makes a model
 | 12 | Review UI: history | A run's snapshots step by step, a replay button (no model calls), a link to its trace in Jaeger | The audit trail in a browser, using what steps 6 and 8 already store. | done |
 | 13 | How-to video | A walkthrough recorded from the real UI being used, and the explainer's gate scene redrawn to match it | Every screen in the videos is a screen that exists. | done |
 | 14 | Dates as facts | The extractor reads every date with the document that states it; code compares them (loss dates that disagree, an estimate or inspection dated before the loss) | The claim the graph kept getting wrong turned on comparing two dates, left to a model. Same rule as the payout: the model reads, code computes. | done |
-| 15 | Reviewer notes | A notes field at the top of the reviewer's verdict, written before the decision | Field order is generation order. The reviewer's thinking belongs in its contract, not in a provider setting that can be off. | next |
-| 16 | Held-out claims | New test claims written after the prompts are frozen, never used to change a prompt | The first 30 were written alongside the rules, so they can't show how the system does on claims nobody tuned for. | |
+| 15 | Reviewer notes | A notes field at the top of the reviewer's verdict, written before the decision | Field order is generation order. The reviewer's thinking belongs in its contract, not in a provider setting that can be off. | done |
+| 16 | Held-out claims | New test claims written after the prompts are frozen, never used to change a prompt | The first 30 were written alongside the rules, so they can't show how the system does on claims nobody tuned for. | next |
 | 17 | Repeated runs | Every setup run three times, mean and spread reported; each reviewer send-back graded right or wrong | One run per setup can't separate 27 from 29, and the reviewer's precision has never been measured. | |
 | 18 | Refresh | New numbers in the README, TRADEOFF, chart and screenshots; `make restore` points at the new runs | Steps 14 and 15 change what the model is asked, so the old recordings no longer replay under the new code. They stay as the record of the first version. | |
 
@@ -647,3 +647,29 @@ comparison to a model. A report date is never compared, since a police report an
 form can be filed on different days for honest reasons. The state refuses a date that cites
 a document not in the claim, like any other citation. The single-prompt baseline fills the
 same field and is told to compare the dates itself, as it already does for the payout.
+
+**The reviewer writes notes before it decides (step 15).** In steps 6 to 8 the reviewer's
+most common failure was thinking inside an issue's `detail`, running past its 300-character
+limit, and being refused. Step 9 fixed it with a provider setting: let the reviewer reason
+before answering. That worked at "medium" and did nothing at "low", which was only found by
+measuring. The contracts already had a rule for this, field order is generation order, and
+the reviewer's contract broke it: it had no place to think before `decision`. Now
+`ReviewVerdict` starts with `notes`, up to 600 characters on what was checked and found, and
+the prompt asks for them first. The issue `detail` stays short and names only what is wrong.
+
+The notes are for people and for the reviewer's own later passes (it sees its earlier
+reviews). They are not passed to the investigator on a send-back: that stays the closed list
+of issue codes, so what a worker is told to fix can still be matched by code. The claim page
+shows the notes under each review.
+
+Given up: about 150 output tokens per review. Kept: the reasoning setting. Step 17 measures
+whether notes alone are enough, which would make the reviewer cheaper, or whether reasoning
+still earns its cost.
+
+**The stored state is now version 2.** Steps 14 and 15 each added a required field, so a
+snapshot stored earlier would no longer open. Rather than delete old runs, version 1
+snapshots are upgraded as they're read: an extraction gets an empty list of document dates,
+since none were recorded, and each review a note saying it predates notes. Nothing is made up,
+and the decisions are untouched. All 2,019 snapshots in the local database open this way
+(checked 2026-12-21). Replaying one still needs the code it was recorded with, since the
+model was asked different questions.

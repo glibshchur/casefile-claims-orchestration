@@ -29,6 +29,7 @@ from casefile.contracts import (
     ReviewVerdict,
     RunStatus,
 )
+from casefile.contracts.state import V1_REVIEW_NOTES
 
 # --- handoffs: shape -------------------------------------------------------------------
 
@@ -90,9 +91,10 @@ def test_review_verdict_shapes():
     assert APPROVE.decision is ReviewDecision.APPROVE
     assert SEND_BACK.send_back_to is ReviewTarget.INVESTIGATOR
     with pytest.raises(ValidationError, match="send-back names a target"):
-        ReviewVerdict(issues=(), decision=ReviewDecision.SEND_BACK, send_back_to=None)
+        ReviewVerdict(notes="n", issues=(), decision=ReviewDecision.SEND_BACK, send_back_to=None)
     with pytest.raises(ValidationError, match="approval carries no issues"):
         ReviewVerdict(
+            notes="n",
             issues=SEND_BACK.issues,
             decision=ReviewDecision.APPROVE,
             send_back_to=None,
@@ -129,8 +131,30 @@ def test_state_round_trips_through_json_exactly():
     assert ClaimState.model_validate_json(s.model_dump_json()) == s
 
 
+def test_the_reviewer_writes_its_notes_before_it_decides():
+    # A model fills the schema top to bottom: reasoning first, so the verdict follows from it.
+    fields = list(ReviewVerdict.model_json_schema()["properties"])
+    assert fields[0] == "notes"
+    assert fields.index("notes") < fields.index("decision")
+
+
+def test_a_version_1_snapshot_still_opens_with_nothing_invented():
+    # Snapshots stored before steps 14 and 15 had no document dates and no review notes.
+    s = investigated_state().evolve(reviews=(SEND_BACK, APPROVE), status=RunStatus.AWAITING_HUMAN)
+    data = s.model_dump(mode="json") | {"schema_version": 1}
+    del data["extraction"]["document_dates"]
+    for r in data["reviews"]:
+        del r["notes"]
+
+    old = ClaimState.model_validate(data)
+    assert old.schema_version == 2
+    assert old.extraction.document_dates == ()
+    assert {r.notes for r in old.reviews} == {V1_REVIEW_NOTES}
+    assert [r.decision for r in old.reviews] == [r.decision for r in s.reviews]
+
+
 def test_snapshots_from_another_schema_version_are_refused():
-    data = new_state().model_dump() | {"schema_version": 2}
+    data = new_state().model_dump() | {"schema_version": 3}
     with pytest.raises(ValidationError):
         ClaimState.model_validate(data)
 

@@ -107,6 +107,11 @@ rules. Otherwise send the work back to the specialist who made the error:
 Send back only for errors that would change the outcome or the record, never for wording.
 An approval has no issues and send_back_to null.
 
+Write notes first, before deciding: in a few short sentences, what you checked and what you
+found, for example whether the extracted dates and amounts match the documents, which
+findings the rules call for, and whether the action and payout follow. Keep each issue's
+detail to what is wrong; the reasoning belongs in notes.
+
 The triage rules the investigator must follow:
 {TRIAGE_RULES}"""
 

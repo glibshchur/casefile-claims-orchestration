@@ -683,6 +683,12 @@
     "ReviewVerdict": {
       "additionalProperties": false,
       "properties": {
+        "notes": {
+          "maxLength": 600,
+          "minLength": 1,
+          "title": "Notes",
+          "type": "string"
+        },
         "issues": {
           "items": {
             "$ref": "#/$defs/ReviewIssue"
@@ -705,6 +711,7 @@
         }
       },
       "required": [
+        "notes",
         "issues",
         "decision",
         "send_back_to"
@@ -845,8 +852,8 @@
   "additionalProperties": false,
   "properties": {
     "schema_version": {
-      "const": 1,
-      "default": 1,
+      "const": 2,
+      "default": 2,
       "title": "Schema Version",
       "type": "integer"
     },

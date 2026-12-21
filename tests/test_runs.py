@@ -28,7 +28,9 @@ from casefile.model.cassette import ReplayMismatch
 from casefile.runs import replay_run, restore_run, resume_run, start_run
 from casefile.store import MemoryStore, Snapshot, latest
 
-APPROVE_JSON = '{"issues": [], "decision": "approve", "send_back_to": null}'
+APPROVE_JSON = (
+    '{"notes": "All checks out.", "issues": [], "decision": "approve", "send_back_to": null}'
+)
 
 
 def script_with_send_back():

@@ -397,3 +397,7 @@ def test_an_extraction_dating_a_document_that_is_not_in_the_claim_is_refused():
     )
     final, _ = run(bad)
     assert final.halt_reason is HaltReason.INVALID_OUTPUT
+
+
+def test_the_reviewer_is_told_to_write_its_notes_first():
+    assert "Write notes first, before deciding" in prompts.REVIEWER_SYSTEM

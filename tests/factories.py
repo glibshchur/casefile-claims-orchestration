@@ -123,9 +123,15 @@ def investigation(action: Action = Action.PAY, payout_cents: int | None = 135_00
     )
 
 
-APPROVE = ReviewVerdict(issues=(), decision=ReviewDecision.APPROVE, send_back_to=None)
+APPROVE = ReviewVerdict(
+    notes="Extraction matches the documents; pay follows the rules.",
+    issues=(),
+    decision=ReviewDecision.APPROVE,
+    send_back_to=None,
+)
 
 SEND_BACK = ReviewVerdict(
+    notes="The payout ignores the deductible.",
     issues=(
         ReviewIssue(
             code=ReviewIssueCode.WRONG_AMOUNT,

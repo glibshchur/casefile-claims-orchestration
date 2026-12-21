@@ -134,6 +134,7 @@ def test_the_claim_page_shows_the_stored_claim(runs):
     # the figures exactly as code gave them to the investigator
     assert "Maximum payable: 184000 cents ($1,840.00)." in html
     assert "Sent back to the investigator" in html and "Approved" in html  # both reviews
+    assert all(r.notes in html for r in state.reviews)  # what the reviewer checked
     assert f'name="seen" value="{snap.seq}"' in html  # the form decides on exactly this snapshot
 
 
