@@ -9,17 +9,21 @@ authors = [{ name = "Glib Shchur" }]
 # Dependencies arrive with the step that needs them, so the history shows why
 # each one is here.
 dependencies = [
+    "fastapi>=0.168.4",
     "google-genai>=2.25",
+    "jinja2>=3.1.6",
     "langgraph>=1.0",
     "opentelemetry-exporter-otlp-proto-http>=1.30",
     "opentelemetry-sdk>=1.30",
     "psycopg[binary]>=3.3",
     "pydantic>=2.7",
     "pyyaml>=6.0.5",
+    "uvicorn>=0.58.0",
 ]
 
 [dependency-groups]
 dev = [
+    "httpx>=0.29.0",
     "matplotlib>=3.11.2",
     "pytest>=8.0",
     "ruff>=0.6",

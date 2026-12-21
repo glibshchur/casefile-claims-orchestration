@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}Review queue{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Review queue</h1>
+  <p class="muted">
+    {% if scope %}Runs from <span class="mono">{{ scope }}</span>.
+    {% else %}The newest run of each claim.{% endif %}
+    {% if queue.hidden_runs %}{{ queue.hidden_runs }} other stored runs not shown.{% endif %}
+  </p>
+</div>
+
+<section>
+  <h2>Waiting for a decision <span class="count">{{ queue.waiting|length }}</span></h2>
+  <p class="muted">Nothing is paid or written to the claims system until a person decides.</p>
+  {% if queue.waiting %}
+  <table class="queue">
+    <thead><tr>
+      <th>Claim</th><th>Recommendation</th><th>Findings</th><th>Reviewer</th>
+      <th class="num">Cost</th><th>Received</th>
+    </tr></thead>
+    <tbody>
+    {% for r in queue.waiting %}
+      <tr>
+        <td><a class="mono" href="/claims/{{ r.run_id }}">{{ r.claim_id }}</a></td>
+        <td><span class="rec rec-{{ r.state.investigation.recommendation.action.value }}">{{ r.recommendation }}</span></td>
+        <td>
+          {% for code in r.findings %}<span class="chip mono">{{ code }}</span>{% else %}<span class="muted">none</span>{% endfor %}
+        </td>
+        <td>{% if r.send_backs %}{{ r.send_backs }} send-back{{ "s" if r.send_backs > 1 }}{% else %}<span class="muted">no send-backs</span>{% endif %}</td>
+        <td class="num mono">${{ "%.4f"|format(r.state.usage.usd) }}</td>
+        <td class="muted">{{ r.state.packet.received_at.strftime("%Y-%m-%d %H:%M") }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">Nothing is waiting.</p>
+  {% endif %}
+</section>
+
+{% if queue.stopped %}
+<section>
+  <h2>Stopped before a recommendation <span class="count">{{ queue.stopped|length }}</span></h2>
+  <p class="muted">A limit stopped these runs. They go to an adjuster to handle by hand.</p>
+  <table class="queue">
+    <thead><tr><th>Claim</th><th>Why it stopped</th><th class="num">Steps</th><th class="num">Cost</th></tr></thead>
+    <tbody>
+    {% for r in queue.stopped %}
+      <tr>
+        <td><a class="mono" href="/claims/{{ r.run_id }}">{{ r.claim_id }}</a></td>
+        <td>{{ r.why_stopped }}</td>
+        <td class="num">{{ r.state.usage.steps }}</td>
+        <td class="num mono">${{ "%.4f"|format(r.state.usage.usd) }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+
+{% if queue.decided %}
+<section>
+  <h2>Decided <span class="count">{{ queue.decided|length }}</span></h2>
+  <table class="queue">
+    <thead><tr><th>Claim</th><th>Recommendation</th><th>Decision</th><th>Claims system</th></tr></thead>
+    <tbody>
+    {% for r in queue.decided %}
+      {% set d = r.state.human_decision %}
+      <tr>
+        <td><a class="mono" href="/claims/{{ r.run_id }}">{{ r.claim_id }}</a></td>
+        <td>{{ r.recommendation }}</td>
+        <td><span class="verdict {{ 'ok' if d.approved else 'no' }}">{{ "Approved" if d.approved else "Rejected" }}</span> by <span class="mono">{{ d.approver }}</span></td>
+        <td>{% if r.state.settlement %}<span class="mono">{{ r.state.settlement.reference }}</span>{% else %}<span class="muted">not written</span>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+
+{% if queue.running %}
+<section>
+  <h2>Still running <span class="count">{{ queue.running|length }}</span></h2>
+  <p class="muted">Runs that stopped mid-claim, for example after a crash. Resume them from the command line.</p>
+  <ul class="plain">
+  {% for r in queue.running %}<li><a class="mono" href="/claims/{{ r.run_id }}">{{ r.run_id }}</a></li>{% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}

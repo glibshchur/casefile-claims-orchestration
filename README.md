@@ -55,6 +55,7 @@ uv run python -m casefile.runs settle <run_id>           # write an approved cla
 make traces RESULTS=results/2026-12-21-gemini-reviewer-reasons-medium-2.json  # paths from traces
 uv run python -m casefile.eval.compare results/*.json   # any runs side by side
 make chart                 # redraw the cost chart from the results files
+make ui RESULTS=results/2026-12-21-gemini-reviewer-reasons-medium-2.json  # review UI, http://127.0.0.1:8000
 make jaeger                # optional trace viewer at http://localhost:16686
 ```
 

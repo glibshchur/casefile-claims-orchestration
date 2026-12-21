@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% set s = c.state %}
+{% block title %}{{ s.claim_id }}{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="/">Review queue</a> / <span class="mono">{{ c.run.run_id }}</span></p>
+<div class="page-head">
+  <h1 class="mono">{{ s.claim_id }}</h1>
+  <p class="status status-{{ s.status.value }}">{{ c.status }}</p>
+  <p class="muted">
+    Snapshot {{ c.seq }} · {{ s.usage.steps }} steps · ${{ "%.4f"|format(s.usage.usd) }} of ${{ "%.2f"|format(s.limits.max_usd) }}
+    · {{ "{:,}".format(s.usage.input_tokens + s.usage.output_tokens) }} tokens · model <span class="mono">{{ c.run.model }}</span>
+  </p>
+</div>
+
+<div class="cols">
+<div class="col-main">
+
+  {% if s.investigation %}
+  {% set rec = s.investigation.recommendation %}
+  <section class="card">
+    <h2>Recommendation</h2>
+    <p class="big rec rec-{{ rec.action.value }}">{{ rec.action|action }}{% if rec.payout_cents is not none %} {{ rec.payout_cents|money }}{% endif %}</p>
+    <p>{{ rec.rationale }}</p>
+    <p class="evidence">Evidence:
+      {% for id in rec.evidence %}<a class="chip mono" href="#ev-{{ id }}">{{ id }}</a>{% endfor %}
+    </p>
+  </section>
+
+  <section class="card">
+    <h2>Findings</h2>
+    {% for f in s.investigation.findings %}
+      <div class="finding">
+        <p><span class="sev sev-{{ f.severity.value }}">{{ f.severity.value }}</span> <span class="mono strong">{{ f.code.value }}</span></p>
+        <p>{{ f.detail }}</p>
+        <p class="evidence">{% for id in f.evidence %}<a class="chip mono" href="#ev-{{ id }}">{{ id }}</a>{% endfor %}</p>
+      </div>
+    {% else %}
+      <p class="muted">No findings.</p>
+    {% endfor %}
+  </section>
+  {% else %}
+  <section class="card">
+    <h2>No recommendation</h2>
+    <p>This run stopped before the investigator recommended anything. An adjuster handles the claim by hand.</p>
+  </section>
+  {% endif %}
+
+  {% if c.figures %}
+  <section class="card">
+    <h2>Computed by code</h2>
+    <p class="muted">From the policy record and the extracted facts. No model does this arithmetic.</p>
+    <ul class="figures">{% for line in c.figures %}<li>{{ line }}</li>{% endfor %}</ul>
+  </section>
+  {% endif %}
+
+  {% if s.extraction %}
+  {% set x = s.extraction %}
+  <section class="card">
+    <h2>Read from the documents</h2>
+    <dl class="facts">
+      <dt>Policy number</dt><dd class="mono">{{ x.policy_number }}</dd>
+      <dt>Date of loss</dt><dd class="mono">{{ x.incident_date }}</dd>
+      <dt>Reported</dt><dd class="mono">{{ x.reported_date }}</dd>
+      <dt>Loss type</dt><dd>{{ x.loss_type.value }}</dd>
+      <dt>Vehicle</dt><dd>{{ x.vehicle.year }} {{ x.vehicle.make }} {{ x.vehicle.model }} · <span class="mono">{{ x.vehicle.vin }}</span></dd>
+      <dt>Estimate total</dt><dd>{{ x.estimate_total_cents|money if x.estimate_total_cents is not none else "none in the file" }}</dd>
+      <dt>Missing documents</dt><dd>{% for k in x.missing_documents %}<span class="chip mono">{{ k.value }}</span>{% else %}<span class="muted">none</span>{% endfor %}</dd>
+      <dt>What happened</dt><dd>{{ x.incident_summary }}</dd>
+    </dl>
+  </section>
+  {% endif %}
+
+  {% if s.reviews %}
+  <section class="card">
+    <h2>Reviewer</h2>
+    {% for r in s.reviews %}
+      <div class="review">
+        <p><span class="mono muted">Review {{ loop.index }}</span>
+        {% if r.decision.value == "approve" %}<span class="verdict ok">Approved</span>
+        {% else %}<span class="verdict no">Sent back to the {{ r.send_back_to.value }}</span>{% endif %}</p>
+        {% for i in r.issues %}<p class="issue"><span class="mono">{{ i.code.value }}{% if i.field %} · {{ i.field }}{% endif %}</span>: {{ i.detail }}</p>{% endfor %}
+      </div>
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  <section class="card">
+    <h2>Path</h2>
+    <p class="path">{% for node in c.path %}<span class="node node-{{ node }}">{{ node }}</span>{% endfor %}</p>
+  </section>
+
+  <section class="card decide">
+    <h2>Decision</h2>
+    {% if s.human_decision %}
+      {% set d = s.human_decision %}
+      <p><span class="verdict {{ 'ok' if d.approved else 'no' }}">{{ "Approved" if d.approved else "Rejected" }}</span>
+         by <span class="mono">{{ d.approver }}</span> at {{ d.decided_at.strftime("%Y-%m-%d %H:%M") }} UTC</p>
+      {% if d.note %}<p class="note">{{ d.note }}</p>{% endif %}
+      {% if s.settlement %}<p>Written to the claims system: <span class="mono">{{ s.settlement.reference }}</span></p>
+      {% elif d.approved %}<p class="muted">Approved but not written yet.</p>{% endif %}
+    {% elif s.status.value == "awaiting_human" %}
+      <p>Deciding from this page arrives in the next step. For now, from the command line:</p>
+      <pre class="cmd">uv run python -m casefile.runs decide {{ c.run.run_id }} --seen {{ c.seq }} --approver &lt;your id&gt; --approve</pre>
+    {% else %}
+      <p class="muted">Nothing to decide.</p>
+    {% endif %}
+  </section>
+</div>
+
+<aside class="col-side">
+  <h2>Documents</h2>
+  <p class="muted">As submitted. Claimant text is shown exactly, never interpreted.</p>
+  {% for d in s.packet.documents %}
+    <article class="doc{{ ' cited' if d.doc_id in c.cited }}" id="ev-{{ d.doc_id }}">
+      <p class="doc-head"><span class="mono">{{ d.doc_id }}</span> <span class="muted">{{ d.kind.value }}</span></p>
+      <pre>{{ d.text }}</pre>
+    </article>
+  {% endfor %}
+
+  {% if s.policy or s.prior_claims %}
+  <h2>Records</h2>
+  {% if s.policy %}
+    {% set p = s.policy %}
+    <article class="doc{{ ' cited' if p.record_id in c.cited }}" id="ev-{{ p.record_id }}">
+      <p class="doc-head"><span class="mono">{{ p.record_id }}</span> <span class="muted">policy</span></p>
+      <p>{{ p.policy_number }} · {{ p.holder_name }} · {{ p.status.value }}, {{ p.effective_from }} to {{ p.effective_to }}</p>
+      {% for cov in p.coverages %}<p class="mono small">{{ cov.kind.value }}: limit {{ cov.limit_cents|money }}, deductible {{ cov.deductible_cents|money }}</p>{% endfor %}
+    </article>
+  {% endif %}
+  {% for pc in s.prior_claims or () %}
+    <article class="doc{{ ' cited' if pc.record_id in c.cited }}" id="ev-{{ pc.record_id }}">
+      <p class="doc-head"><span class="mono">{{ pc.record_id }}</span> <span class="muted">prior claim</span></p>
+      <p>{{ pc.incident_date }} · {{ pc.loss_type.value }} · paid {{ pc.paid_cents|money }}</p>
+    </article>
+  {% endfor %}
+  {% endif %}
+</aside>
+</div>
+{% endblock %}

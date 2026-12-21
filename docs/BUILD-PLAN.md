@@ -18,6 +18,10 @@ the termination conditions are written and tested before any agent makes a model
 | 7 | Human gate | Hard interrupt before any payout recommendation or claims-system write | Blocking, not advisory. The graph cannot reach a payout without a recorded approval. | done |
 | 8 | Tracing | OpenTelemetry span per node; node path exported per run | The ship gate wants the exact path of every run, read from the trace, not from logs. | done |
 | 9 | Ship gate | 30 claims run and recorded, one replay, cost chart, single-prompt baseline, README and TRADEOFF | The numbers and the recommendation are what a reviewer actually reads. | done |
+| 10 | Review UI: read | A small web app: the queue of claims waiting at the gate, and one claim's page (recommendation, findings, the documents they cite, cost and path) | A person can't approve what they can't read. Read-only first, so showing a claim is tested before anything can change one. | done |
+| 11 | Review UI: decide | Approve or reject with a note, through the same `decide_run` and `settle_run` the CLI uses; refusals shown as messages | The UI gets no gate logic of its own: the checks that already hold on the command line hold here, including the stale-snapshot check. | planned |
+| 12 | Review UI: history | A run's snapshots step by step, a replay button (no model calls), a link to its trace in Jaeger | The audit trail in a browser, using what steps 6 and 8 already store. | planned |
+| 13 | How-to video | A walkthrough recorded from the real UI being used, and the explainer's gate scene redrawn to match it | Every screen in the videos is a screen that exists. | planned |
 
 ## Decisions
 
@@ -524,3 +528,36 @@ The ship-gate evidence for this run:
 - The [cost chart](images/cost-per-claim.png) shows the run under its $0.05 ceiling, and the
   same claims under a $0.003 ceiling: the highest spend was $0.00295, and all 30 stopped on
   the dollar budget. The chart refuses to draw if any claim went over.
+
+**A review UI, after the ship gate (steps 10 to 13).** The explainer video drew a review
+screen with Approve and Reject buttons that didn't exist: the gate was command-line only. So
+the UI gets built, and the video re-recorded from it. The choices, and why:
+- **Server-rendered pages (FastAPI and Jinja templates), not a JavaScript app.** Three
+  screens and two buttons don't need a frontend build. Everything stays in Python, the gate
+  logic stays on the server, and plain HTML forms work without scripts.
+- **Not Streamlit or Gradio.** They're quick for demos, but they re-run the whole script on
+  every click. That makes "decide on the snapshot you looked at" awkward, which is the one
+  thing this screen must get right.
+- **The page shows the snapshot, not a summary of it.** Documents, findings and figures come
+  from the stored claim state, so the person sees exactly what the workers saw. The snapshot
+  number travels in the form, and `decide_run` refuses it if the claim moved on.
+- **Claim documents are untrusted text.** Claimants write them, so every value is escaped,
+  never rendered as HTML. A test puts a script tag in a document and checks it shows as text.
+- **No login.** The approver types their id, as on the command line. A real deployment needs
+  single sign-on in front of this, and it binds to 127.0.0.1 by default. That's written down
+  here rather than half-built.
+
+**What the queue shows (step 10).** The database holds 237 runs of the same 30 claims: the
+eval ran every claim many times. One item per run would bury a person in rehearsals, and
+"the newest run of each claim" turned out to mean the $0.003 ceiling test, where every claim
+stopped. So the queue takes a results file and shows exactly that eval's runs (`make ui
+RESULTS=...`); without one it falls back to each claim's newest run and says how many it
+left out. A real deployment has one run per claim and needs neither.
+
+**The page shows what the investigator saw.** The "computed by code" figures are the same
+function that writes them into the investigator's prompt, so the cents-then-dollars wording
+is on screen as the model got it. Tests:
+- Every evidence link lands on a document or record on the page.
+- Looking at the pages never adds a snapshot.
+- A document with a script tag in it renders as text. Switching autoescaping off fails that
+  test.
