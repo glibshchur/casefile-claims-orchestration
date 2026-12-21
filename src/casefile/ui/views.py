@@ -59,6 +59,12 @@ class QueueRow:
         return [f.code.value for f in inv.findings] if inv else []
 
     @property
+    def finding_badges(self) -> list[tuple[str, str]]:
+        """(code, severity) of each finding, so the queue can colour them."""
+        inv = self.state.investigation
+        return [(f.code.value, f.severity.value) for f in inv.findings] if inv else []
+
+    @property
     def send_backs(self) -> int:
         return send_backs(self.state)
 

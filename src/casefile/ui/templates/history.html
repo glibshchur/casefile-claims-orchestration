@@ -1,27 +1,37 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 {% set s = c.state %}
 {% macro describe(st) %}{{ st.status.value.replace("_", " ") }}{% if st.halt_reason %} ({{ st.halt_reason.value }}){% endif %}, {{ st.usage.steps }} steps, ${{ "%.4f"|format(st.usage.usd) }}{% endmacro %}
 {% block title %}{{ s.claim_id }} history{% endblock %}
 {% block content %}
-<p class="crumbs"><a href="/">Review queue</a> / <a class="mono" href="/claims/{{ c.run.run_id }}">{{ c.run.run_id }}</a> / History</p>
+<nav class="crumbs"><a href="/">Review queue</a> {{ icon("chevron") }} <a class="mono" href="/claims/{{ c.run.run_id }}">{{ c.run.run_id }}</a> {{ icon("chevron") }} History</nav>
 <div class="page-head">
-  <h1 class="mono">{{ s.claim_id }}</h1>
-  <p class="status status-{{ s.status.value }}">{{ c.status }}</p>
-  <p class="muted">{{ rows|length }} snapshots, one saved after every step. Each can be opened as the claim stood then.</p>
+  <div>
+    <div class="title">
+      <h1 class="mono">{{ s.claim_id }}</h1>
+      <p class="badge lg status status-{{ s.status.value }}"><span class="dot"></span>{{ "Halted" if s.status.value == "halted" else c.status }}</p>
+    </div>
+    <p class="sub">{{ rows|length }} snapshots, one saved after every step. Open any of them to see the claim as it stood then.</p>
+  </div>
+  <a class="btn" href="/claims/{{ c.run.run_id }}">Back to the claim</a>
 </div>
 
 <section class="card">
-  <h2>Replay</h2>
-  <p>Runs the claim again from a snapshot on the answers the model gave the first time. No model is called and nothing is saved.
-     If it ends exactly where the stored run ended, the stored run is a complete record of what happened.</p>
-  {% if can_replay %}
-    <p><a class="btn primary" href="?replay_from=0">Replay the whole run</a></p>
-  {% else %}
-    <p class="muted">This UI was started without the systems of record, so it can't replay.</p>
-  {% endif %}
+  <div class="replay">
+    <div>
+      <h2>{{ icon("play") }}Replay</h2>
+      <p>Runs the claim again from a snapshot, on the answers the model gave the first time. No model is called and nothing is saved.
+         If it ends exactly where the stored run ended, the stored run is a complete record of what happened.</p>
+    </div>
+    {% if can_replay %}
+      <a class="btn accent" href="?replay_from=0">{{ icon("play") }}Replay the whole run</a>
+    {% else %}
+      <p class="muted">This UI was started without the systems of record, so it can't replay.</p>
+    {% endif %}
+  </div>
   {% if replay %}
-    <div class="card result{{ '' if replay.matches else ' bad' }}" style="margin-top:14px" role="status">
-      <p class="strong">{{ "Identical final state." if replay.matches else "The replay ended somewhere else." }}</p>
+    <div class="result{{ '' if replay.matches else ' bad' }}" role="status">
+      <p class="strong">{{ icon("check" if replay.matches else "alert") }}{{ "Identical final state." if replay.matches else "The replay ended somewhere else." }}</p>
       <p>Replayed from snapshot {{ replay.from_seq }} without calling the model.</p>
       <dl class="facts">
         <dt>Stored run</dt><dd>{{ describe(replay.stored) }}</dd>
@@ -30,61 +40,65 @@
       </dl>
     </div>
   {% elif replay_error %}
-    <p class="banner no" style="margin-top:14px" role="alert">{{ replay_error }}</p>
+    <p class="banner no" style="margin: 16px 0 0" role="alert">{{ icon("alert") }}<span>{{ replay_error }}</span></p>
   {% endif %}
 </section>
 
-<section>
-  <h2>Snapshots</h2>
+<section class="panel">
+  <div class="panel-head">
+    <h2>Snapshots <span class="count">{{ rows|length }}</span></h2>
+    <p>Who wrote each one, and what it added.</p>
+  </div>
   <table class="queue history">
     <thead><tr>
-      <th class="num">#</th><th>By</th><th>What changed</th><th>Status</th>
-      <th class="num">Step cost</th><th class="num">Total</th><th></th>
+      <th>#</th><th>By</th><th>What changed</th><th class="hide-sm">Status</th>
+      <th class="num">Step cost</th><th class="num hide-sm">Total</th><th></th>
     </tr></thead>
     <tbody>
     {% for r in rows %}
       <tr{% if replay and r.seq == replay_from %} class="hit"{% endif %}>
-        <td class="num"><a href="/claims/{{ c.run.run_id }}?seq={{ r.seq }}">{{ r.seq }}</a></td>
+        <td class="seq"><a href="/claims/{{ c.run.run_id }}?seq={{ r.seq }}">{{ r.seq }}</a></td>
         <td><span class="actor {{ r.actor.replace(' ', '-') }}">{{ r.actor }}</span></td>
         <td>{{ r.change }}</td>
-        <td class="muted">{{ r.state.status.value.replace("_", " ") }}</td>
-        <td class="num mono">{% if r.step_usd > 0 %}${{ "%.4f"|format(r.step_usd) }}{% endif %}</td>
-        <td class="num mono">${{ "%.4f"|format(r.state.usage.usd) }}</td>
-        <td>{% if can_replay and r.replayable and not loop.last %}<a class="btn small" href="?replay_from={{ r.seq }}">Replay from here</a>{% endif %}</td>
+        <td class="st hide-sm">{{ r.state.status.value.replace("_", " ") }}</td>
+        <td class="num money">{% if r.step_usd > 0 %}${{ "%.4f"|format(r.step_usd) }}{% else %}<span class="muted">·</span>{% endif %}</td>
+        <td class="num money hide-sm">${{ "%.4f"|format(r.state.usage.usd) }}</td>
+        <td class="act">{% if can_replay and r.replayable and not loop.last %}<a class="btn small" href="?replay_from={{ r.seq }}">Replay from here</a>{% endif %}</td>
       </tr>
     {% endfor %}
     </tbody>
   </table>
 </section>
 
-<section class="card">
-  <h2>Trace</h2>
+<section class="panel">
+  <div class="panel-head">
+    <h2>{{ icon("activity") }}Trace</h2>
+    {% if trace %}<p>From <span class="mono">results/traces/{{ c.run.run_id }}.jsonl</span> · trace <span class="mono">{{ trace.trace_id[:16] }}…</span> · {{ "%.1f"|format(trace.total_ms / 1000) }} s in all</p>{% endif %}
+  </div>
   {% if trace %}
-    <p class="muted">From <span class="mono">results/traces/{{ c.run.run_id }}.jsonl</span>, trace id <span class="mono">{{ trace.trace_id }}</span>, {{ "%.1f"|format(trace.total_ms / 1000) }} s in all.</p>
-    <p>{% if trace.path_matches %}<span class="verdict ok">Matches</span> The path rebuilt from the trace alone is the path in the snapshots.
-       {% else %}<span class="verdict no">Differs</span> The path rebuilt from the trace is not the path in the snapshots.{% endif %}</p>
+    <p class="match">{% if trace.path_matches %}<span class="verdict ok">{{ icon("check") }}Matches</span> The path rebuilt from the trace alone is the path in the snapshots.
+       {% else %}<span class="verdict no">{{ icon("x") }}Differs</span> The path rebuilt from the trace is not the path in the snapshots.{% endif %}</p>
     {% set longest = trace.steps|map(attribute="ms")|max %}
     <table class="queue history">
-      <thead><tr><th class="num">Step</th><th>Node</th><th style="width:30%">Time</th><th class="num">ms</th><th>Model call</th><th class="num">Cost</th></tr></thead>
+      <thead><tr><th>Step</th><th>Node</th><th style="width:28%">Time</th><th class="num">ms</th><th>Model call</th><th class="num">Cost</th></tr></thead>
       <tbody>
       {% for t in trace.steps %}
         <tr>
-          <td class="num">{{ t.step }}</td>
-          <td class="mono">{{ t.node }}</td>
+          <td class="seq">{{ t.step }}</td>
+          <td><span class="node node-{{ t.node }}">{{ t.node }}</span></td>
           <td><div class="bar {{ t.node }}" style="width: {{ (100 * t.ms / longest) if longest else 0 }}%"></div></td>
-          <td class="num mono">{{ "%.0f"|format(t.ms) }}</td>
-          <td class="calls">{% for m in t.model_calls %}{{ m.contract }}: {{ m.input }} in, {{ m.output }} out, {{ m.finish }}{% if not loop.last %}<br>{% endif %}{% endfor %}</td>
-          <td class="num mono">{% if t.usd %}${{ "%.4f"|format(t.usd) }}{% endif %}</td>
+          <td class="num money">{{ "{:,.0f}".format(t.ms) }}</td>
+          <td class="calls">{% for m in t.model_calls %}{{ m.contract }} <span class="mono">{{ m.input }} in · {{ m.output }} out · {{ m.finish }}</span>{% if not loop.last %}<br>{% endif %}{% endfor %}</td>
+          <td class="num money">{% if t.usd %}${{ "%.4f"|format(t.usd) }}{% endif %}</td>
         </tr>
       {% endfor %}
       </tbody>
     </table>
-    {% if jaeger_url %}
-      <p style="margin-top:12px"><a href="{{ jaeger_url }}/trace/{{ trace.trace_id }}">Open in Jaeger</a>
-        <span class="muted">Jaeger keeps traces in memory, so it has only runs exported since it last started.</span></p>
-    {% endif %}
+    <p class="jaeger trace-id muted small">Trace id <span class="mono">{{ trace.trace_id }}</span>
+    {% if jaeger_url %}· <a href="{{ jaeger_url }}/trace/{{ trace.trace_id }}">Open in Jaeger {{ icon("external") }}</a>
+      · Jaeger keeps traces in memory, so it has only runs exported since it last started.{% endif %}</p>
   {% else %}
-    <p class="muted">No trace file for this run.</p>
+    <p class="empty">No trace file for this run.</p>
   {% endif %}
 </section>
 {% endblock %}

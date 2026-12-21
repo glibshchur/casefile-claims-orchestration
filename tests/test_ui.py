@@ -150,6 +150,15 @@ def test_a_stopped_claim_says_it_needs_manual_handling(runs):
     store, ids = runs
     html = client(store).get(f"/claims/{ids['stopped']}").text
     assert "Stopped: the reviewer kept sending work back. Needs manual handling." in html
+    # it got as far as a recommendation, but no reviewer passed it: never shown as if it had
+    assert "Recommendation, never reviewed" in html and "never reached the gate" in html
+    assert "/decision" not in html
+
+
+def test_a_budget_under_a_cent_is_shown_as_it_is(tmp_path):
+    store, run_id, _ = start(tmp_path, script_with_send_back(), max_usd=0.003)
+    html = client(store).get(f"/claims/{run_id}").text
+    assert "of $0.003<" in html and "of $0.00<" not in html
 
 
 def test_a_decided_claim_shows_the_decision_and_note(runs):

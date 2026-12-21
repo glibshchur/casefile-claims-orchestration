@@ -1,15 +1,20 @@
+{% from "_icons.html" import ICONS %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Casefile{% endblock %} · Casefile review</title>
+  <link rel="preload" href="{{ url_for('static', path='fonts/Inter.woff2') }}" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{{ url_for('static', path='style.css') }}">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232e6bff'/%3E%3Cpath d='m11 17 3.5 3.5L21 13' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 </head>
 <body>
   <header class="top">
-    <a class="brand" href="/">Casefile</a>
-    <span class="muted">Claims review</span>
+    <a class="brand" href="/"><span class="logo"><svg viewBox="0 0 24 24" aria-hidden="true">{{ ICONS["folder"]|safe }}</svg></span>Casefile</a>
+    <span class="sep" aria-hidden="true"></span>
+    <span class="product">Claims review</span>
+    <span class="env" title="This UI listens on this machine only and has no login."><span class="dot"></span>Local<span class="long"> · every payout needs a person</span></span>
   </header>
   <main>
     {% block content %}{% endblock %}
