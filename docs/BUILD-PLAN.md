@@ -20,7 +20,7 @@ the termination conditions are written and tested before any agent makes a model
 | 9 | Ship gate | 30 claims run and recorded, one replay, cost chart, single-prompt baseline, README and TRADEOFF | The numbers and the recommendation are what a reviewer actually reads. | done |
 | 10 | Review UI: read | A small web app: the queue of claims waiting at the gate, and one claim's page (recommendation, findings, the documents they cite, cost and path) | A person can't approve what they can't read. Read-only first, so showing a claim is tested before anything can change one. | done |
 | 11 | Review UI: decide | Approve or reject with a note, through the same `decide_run` and `settle_run` the CLI uses; refusals shown as messages | The UI gets no gate logic of its own: the checks that already hold on the command line hold here, including the stale-snapshot check. | done |
-| 12 | Review UI: history | A run's snapshots step by step, a replay button (no model calls), a link to its trace in Jaeger | The audit trail in a browser, using what steps 6 and 8 already store. | planned |
+| 12 | Review UI: history | A run's snapshots step by step, a replay button (no model calls), a link to its trace in Jaeger | The audit trail in a browser, using what steps 6 and 8 already store. | done |
 | 13 | How-to video | A walkthrough recorded from the real UI being used, and the explainer's gate scene redrawn to match it | Every screen in the videos is a screen that exists. | planned |
 
 ## Decisions
@@ -588,3 +588,24 @@ Tried in a browser, on an in-memory replay of the final eval's 30 runs:
 
 Deciding on the real database would append decision spans to the final eval's committed
 trace files, so step 13 records the video on a replay too.
+
+**A run's history (step 12).** Each claim page links to its history:
+- Every snapshot, with who wrote it and what it added, in one line each ("Sent back to the
+  investigator: missed_finding."). Each one opens as the claim stood then. An old snapshot
+  says so at the top and has no buttons, because decisions are made only on the latest.
+- A Replay button for the whole run, and one per snapshot, that calls the same `replay_run`
+  as `runs replay`. It calls no model and saves nothing, so it's a plain link (GET): pressing
+  it twice is harmless. A replay that can't run, such as one from after the person's
+  decision, is shown as a message.
+- The trace, read from `results/traces/<run>.jsonl`: one row per step with its time, cost
+  and model call (tokens in and out, finish reason), and whether the path rebuilt from the
+  trace alone matches the snapshots.
+
+**The Jaeger link only shows when it would work.** Jaeger keeps traces in memory, and spans
+reach it only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set. The committed runs were traced to
+files and are not in it (checked: 404). So the page always reads the trace file, and adds the
+Jaeger link only when spans are being exported.
+
+Tried on the real database, viewing only: clm-1023's 13 snapshots; replaying from 0 and from
+7 both gave an identical final state; the database still holds 13 snapshots and no trace
+file changed.

@@ -1,4 +1,4 @@
-"""The review UI: the pages (step 10) and the decision buttons (step 11).
+"""The review UI: the pages (step 10), the decision buttons (step 11), a run's history (step 12).
 
 The runs here are real graph runs on the scripted model and the in-memory store, the same
 ones the gate and replay tests use. The pages must show what the stored claim says, never
@@ -8,20 +8,24 @@ exactly what the command line does, and refuse everything the command line refus
 
 from __future__ import annotations
 
+import json
 import re
 
 import pytest
 from fakes import send_back
 from fastapi.testclient import TestClient
-from test_graph import extraction, investigation
+from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+from test_graph import RECORDS, extraction, investigation
 from test_runs import arrived, script_with_send_back, start
 
+from casefile import tracing
 from casefile.claims import ClaimsConflict, MemoryClaimsSystem
 from casefile.contracts import ReviewIssueCode, ReviewTarget, RunStatus
 from casefile.runs import decide_run
 from casefile.store import MemoryStore, latest
+from casefile.tracing import RunFileExporter
 from casefile.ui import create_app
-from casefile.ui.views import build_queue, pick_runs
+from casefile.ui.views import build_queue, history, pick_runs, trace_view
 
 
 def nag():
@@ -349,3 +353,140 @@ def test_the_approver_id_is_remembered_for_the_next_claim(gate, tmp_path):
     _, other, _ = start(tmp_path, script_with_send_back(), store=store)
     decision(app, run_id, seen, "reject", approver="adj-mlopez")
     assert 'value="adj-mlopez"' in app.get(f"/claims/{other}").text
+
+
+# --- a run's history (step 12) --------------------------------------------------------------
+
+
+@pytest.fixture
+def traced(tmp_path):
+    """Runs started here leave real trace files in a temporary folder."""
+    directory = tmp_path / "traces"
+    tracing.use(SimpleSpanProcessor(RunFileExporter(directory)))
+    yield directory
+    tracing.use()
+
+
+def history_app(store, traces_dir=None, **kw):
+    app = create_app(
+        store,
+        claims=MemoryClaimsSystem(),
+        records_for=lambda claim_id: RECORDS,
+        traces_dir=traces_dir,
+        **kw,
+    )
+    return TestClient(app, follow_redirects=False)
+
+
+def test_the_history_says_what_each_snapshot_added(tmp_path):
+    store, run_id, _ = start(tmp_path, script_with_send_back())
+    rows = history(store, run_id)
+    assert [r.seq for r in rows] == [s.seq for s in store.snapshots(run_id)]
+    changes = [r.change for r in rows]
+    assert changes[0].startswith("Claim arrived with")
+    assert changes[1] == "Routed to the extractor."
+    assert any(c.startswith("Read the documents: collision on") for c in changes)
+    assert "Sent back to the investigator: wrong_amount." in changes
+    assert "Recommended PAY $1,840.00 (no findings)." in changes
+    assert changes[-2:] == [
+        "Routed to the human gate.",
+        "Parked at the gate for a person to decide.",
+    ]
+    assert [r.actor for r in rows if r.actor == "reviewer"] == ["reviewer", "reviewer"]
+    assert sum(r.step_usd for r in rows) == pytest.approx(latest(store, run_id).state.usage.usd)
+
+
+def test_the_person_and_the_claims_system_appear_in_the_history(gate):
+    store, claims, app, run_id, seen = gate
+    decision(app, run_id, seen, "approve")
+    rows = history(store, run_id)
+    assert [r.actor for r in rows[-2:]] == ["person", "claims system"]
+    assert rows[-2].change == "Approved by adj-mlopez."
+    assert rows[-1].change.startswith("Written to the claims system as ")
+    assert not rows[-1].replayable and not rows[-2].replayable
+
+
+def test_replay_from_the_page_ends_where_the_stored_run_ended_and_saves_nothing(tmp_path):
+    store, run_id, _ = start(tmp_path, script_with_send_back())
+    before = len(store.snapshots(run_id))
+    app = history_app(store)
+    page = app.get(f"/claims/{run_id}/history?replay_from=0").text
+    assert "Identical final state." in page
+    assert "Replayed from snapshot 0 without calling the model." in page
+    middle = next(r.seq for r in history(store, run_id) if r.actor == "reviewer")
+    assert (
+        "Identical final state." in app.get(f"/claims/{run_id}/history?replay_from={middle}").text
+    )
+    assert len(store.snapshots(run_id)) == before
+
+
+def test_a_replay_that_cannot_run_is_explained_not_crashed(gate):
+    store, claims, _, run_id, seen = gate
+    decide_run(run_id, store=store, seen_seq=seen, approver="adj-mlopez", approved=False)
+    after_decision = latest(store, run_id).seq
+    page = history_app(store).get(f"/claims/{run_id}/history?replay_from={after_decision}")
+    assert page.status_code == 200
+    assert (
+        "The replay couldn&#39;t run: snapshot" in page.text
+        and "after the human decision" in page.text
+    )
+
+
+def test_without_the_systems_of_record_there_is_no_replay_button(tmp_path):
+    store, run_id, _ = start(tmp_path, script_with_send_back())
+    page = TestClient(create_app(store)).get(f"/claims/{run_id}/history").text
+    assert "Replay the whole run" not in page and "Replay from here" not in page
+    assert "started without the systems of record" in page
+
+
+def test_an_old_snapshot_is_shown_as_history_and_cannot_be_decided(tmp_path):
+    store, run_id, _ = start(tmp_path, script_with_send_back())
+    app = TestClient(create_app(store, claims=MemoryClaimsSystem()))
+    last = latest(store, run_id).seq
+    old = app.get(f"/claims/{run_id}?seq=3").text
+    assert (
+        f"You're looking at snapshot 3, from the run's history. The claim is now at snapshot {last}"
+        in old
+    )
+    assert "/decision" not in old
+    assert f'name="seen" value="{last}"' in app.get(f"/claims/{run_id}").text
+    assert app.get(f"/claims/{run_id}?seq=99").status_code == 404
+
+
+def test_the_trace_is_read_from_its_file_and_matches_the_snapshots(tmp_path, traced):
+    store, run_id, _ = start(tmp_path, script_with_send_back())
+    tracing.flush()
+    page = history_app(store, traced).get(f"/claims/{run_id}/history").text
+    view = trace_view(
+        traced / f"{run_id}.jsonl", tuple(n.value for n in latest(store, run_id).state.path)
+    )
+    assert view is not None and view.path_matches
+    assert [t.node for t in view.steps] == [n.value for n in latest(store, run_id).state.path]
+    assert sum(len(t.model_calls) for t in view.steps) == 5  # the five scripted answers
+    assert "Matches" in page and view.trace_id in page
+    assert "Open in Jaeger" not in page  # no Jaeger address: no link that would 404
+
+
+def test_a_trace_that_disagrees_with_the_snapshots_says_so(tmp_path, traced):
+    store, run_id, _ = start(tmp_path, script_with_send_back())
+    tracing.flush()
+    trace_file = traced / f"{run_id}.jsonl"
+    lines = [json.loads(line) for line in trace_file.read_text().splitlines()]
+    for span in lines:  # rename the reviewer's spans: the trace now tells a different story
+        if span["name"] == "reviewer":
+            span["name"] = "investigator"
+    trace_file.write_text("\n".join(json.dumps(s) for s in lines))
+    page = history_app(store, traced).get(f"/claims/{run_id}/history").text
+    assert "Differs" in page
+
+
+def test_the_jaeger_link_appears_only_when_given_an_address(tmp_path, traced):
+    store, run_id, _ = start(tmp_path, script_with_send_back())
+    tracing.flush()
+    page = (
+        history_app(store, traced, jaeger_url="http://localhost:16686")
+        .get(f"/claims/{run_id}/history")
+        .text
+    )
+    view = trace_view(traced / f"{run_id}.jsonl", ())
+    assert f'href="http://localhost:16686/trace/{view.trace_id}"' in page

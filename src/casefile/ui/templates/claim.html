@@ -2,7 +2,7 @@
 {% set s = c.state %}
 {% block title %}{{ s.claim_id }}{% endblock %}
 {% block content %}
-<p class="crumbs"><a href="/">Review queue</a> / <span class="mono">{{ c.run.run_id }}</span></p>
+<p class="crumbs"><a href="/">Review queue</a> / <span class="mono">{{ c.run.run_id }}</span> · <a href="/claims/{{ c.run.run_id }}/history">History, replay and trace</a></p>
 <div class="page-head">
   <h1 class="mono">{{ s.claim_id }}</h1>
   <p class="status status-{{ s.status.value }}">{{ c.status }}</p>
@@ -12,6 +12,7 @@
   </p>
 </div>
 
+{% if not c.is_latest %}<p class="banner old" role="status">You're looking at snapshot {{ c.seq }}, from the run's history. The claim is now at snapshot {{ c.latest_seq }}: <a href="/claims/{{ c.run.run_id }}">see it as it is now</a>.</p>{% endif %}
 {% if done %}<p class="banner ok" role="status">{{ done }}</p>{% endif %}
 {% if error %}<p class="banner no" role="alert">{{ error }}</p>{% endif %}
 
@@ -59,6 +60,8 @@
       {% else %}
         <p class="muted">Nothing was written to the claims system.</p>
       {% endif %}
+    {% elif s.status.value == "awaiting_human" and not c.is_latest %}
+      <p class="muted">At this snapshot the claim was waiting for a person. Decisions are made on the current snapshot only.</p>
     {% elif s.status.value == "awaiting_human" %}
       {% set rec = s.investigation.recommendation %}
       <form method="post" action="/claims/{{ c.run.run_id }}/decision" class="decide-form">

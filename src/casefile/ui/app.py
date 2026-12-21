@@ -23,7 +23,7 @@ autoescaping on: a document that contains HTML shows as text, it never runs.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any
 
@@ -34,9 +34,11 @@ from fastapi.templating import Jinja2Templates
 from jinja2 import Environment, FileSystemLoader
 from pydantic import ValidationError
 
-from casefile.runs import REFUSALS, decide_and_settle, settle_run
+from casefile.agents import RecordsSource
+from casefile.model import ReplayMismatch
+from casefile.runs import REFUSALS, decide_and_settle, replay_run, settle_run
 from casefile.store import SnapshotStore, UnknownRun
-from casefile.ui.views import action_label, build_queue, claim_view, money
+from casefile.ui.views import action_label, build_queue, claim_view, history, money, trace_view
 
 HERE = Path(__file__).parent
 APPROVER_COOKIE = "casefile_approver"  # a convenience, not a login: it only pre-fills the form
@@ -83,6 +85,9 @@ def create_app(
     claims: Any = None,
     run_ids: Iterable[str] | None = None,
     scope: str | None = None,
+    records_for: Callable[[str], RecordsSource] | None = None,
+    traces_dir: Path | None = None,
+    jaeger_url: str | None = None,
 ) -> FastAPI:
     """A review app over ``store``.
 
@@ -90,25 +95,33 @@ def create_app(
     Without one, the app can reject but not approve. ``run_ids`` limits the queue to those
     runs (one eval's results file); ``scope`` is how the page names that choice. Without
     them, the queue shows each claim's newest run.
+
+    For a run's history page: ``records_for`` gives the systems of record a replay reads
+    (without it, no replay button); ``traces_dir`` holds the trace files; ``jaeger_url``, when
+    traces are being exported to Jaeger, adds a link to the run's trace there.
     """
     app = FastAPI(title="Casefile review", docs_url=None, redoc_url=None, openapi_url=None)
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
     templates = _templates()
     chosen = list(run_ids) if run_ids is not None else None
 
-    def view_or_404(run_id: str):
+    def view_or_404(run_id: str, seq: int | None = None):
         try:
-            return claim_view(store, run_id)
+            return claim_view(store, run_id, seq)
         except UnknownRun:
             raise HTTPException(status_code=404, detail=f"No run {run_id}") from None
+        except LookupError as missing:
+            raise HTTPException(status_code=404, detail=str(missing)) from None
 
-    def claim_page(request: Request, run_id: str, *, status: int = 200, **context: Any):
+    def claim_page(
+        request: Request, run_id: str, *, seq: int | None = None, status: int = 200, **context: Any
+    ):
         context.setdefault("approver", request.cookies.get(APPROVER_COOKIE, ""))
         context.setdefault("can_approve", claims is not None)
         return templates.TemplateResponse(
             request,
             "claim.html",
-            {"c": view_or_404(run_id), **context},
+            {"c": view_or_404(run_id, seq), **context},
             status_code=status,
         )
 
@@ -119,8 +132,51 @@ def create_app(
         )
 
     @app.get("/claims/{run_id}", response_class=HTMLResponse)
-    def claim(request: Request, run_id: str, done: str | None = None):
-        return claim_page(request, run_id, done=DONE.get(done or ""))
+    def claim(request: Request, run_id: str, done: str | None = None, seq: int | None = None):
+        return claim_page(request, run_id, seq=seq, done=DONE.get(done or ""))
+
+    @app.get("/claims/{run_id}/history", response_class=HTMLResponse)
+    def run_history(request: Request, run_id: str, replay_from: int | None = None):
+        """Every snapshot of a run, its trace, and a replay on request.
+
+        A replay re-runs the claim on its recorded answers: no model call, nothing written to
+        the store. It's a GET because it changes nothing, so pressing it twice is harmless.
+        """
+        view = view_or_404(run_id)
+        replay = replay_error = None
+        if replay_from is not None:
+            if records_for is None:
+                replay_error = "This UI was started without the systems of record: no replay."
+            else:
+                try:
+                    replay = replay_run(
+                        run_id,
+                        records=records_for(view.run.claim_id),
+                        store=store,
+                        from_seq=replay_from,
+                    )
+                except (ValueError, FileNotFoundError, ReplayMismatch) as failed:
+                    replay_error = f"The replay couldn't run: {failed}"
+        rows = history(store, run_id)
+        machine = [r for r in rows if r.replayable]
+        trace = None
+        if traces_dir is not None:
+            stored_path = tuple(n.value for n in machine[-1].state.path)
+            trace = trace_view(traces_dir / f"{run_id}.jsonl", stored_path)
+        return templates.TemplateResponse(
+            request,
+            "history.html",
+            {
+                "c": view,
+                "rows": rows,
+                "replay": replay,
+                "replay_from": replay_from,
+                "replay_error": replay_error,
+                "can_replay": records_for is not None,
+                "trace": trace,
+                "jaeger_url": jaeger_url,
+            },
+        )
 
     @app.post("/claims/{run_id}/decision", response_class=HTMLResponse)
     async def decide(request: Request, run_id: str):

@@ -101,3 +101,14 @@ ul.plain { list-style: none; padding: 0; }
 .btn.primary { background: var(--text); border-color: var(--text); color: #fff; }
 .btn.primary:hover { background: #2b2b31; }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.banner.old { background: var(--warn-soft); color: var(--warn); }
+table.history td { vertical-align: middle; }
+.history .actor { font-family: var(--mono); font-size: 12px; padding: 2px 8px; border-radius: 6px; background: #f0f0f3; white-space: nowrap; }
+.history .actor.person, .history .actor.claims-system { background: var(--accent); color: #fff; }
+.history tr.hit td { background: var(--accent-soft); }
+.result { border-left: 4px solid var(--ok); }
+.result.bad { border-left-color: var(--no); }
+.bar { height: 10px; border-radius: 4px; background: #9db8ff; min-width: 3px; }
+.bar.reviewer { background: var(--accent); }
+.calls { font-size: 12px; color: var(--muted); }
+.btn.small { padding: 4px 10px; font-size: 12px; font-weight: 500; }

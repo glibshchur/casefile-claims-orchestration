@@ -255,7 +255,7 @@ def review_text(state: ClaimState, seq: int) -> str:
 # --- command line -------------------------------------------------------------------------
 
 
-def _records_for(claim_id: str) -> RecordsSource:
+def records_for(claim_id: str) -> RecordsSource:
     """In this project the eval cases are the systems of record."""
     from casefile.agents import InMemoryRecords
     from casefile.eval.cases import DEFAULT_DIR, load_case
@@ -333,7 +333,7 @@ def _run_command(args: argparse.Namespace, store: SnapshotStore) -> None:
     elif args.command == "replay":
         run = store.run(args.run_id)
         result = replay_run(
-            args.run_id, records=_records_for(run.claim_id), store=store, from_seq=args.from_seq
+            args.run_id, records=records_for(run.claim_id), store=store, from_seq=args.from_seq
         )
         print(f"replayed {run.run_id} from snapshot {result.from_seq}")
         print(f"  stored:   {_describe(result.stored)}")
@@ -353,7 +353,7 @@ def _run_command(args: argparse.Namespace, store: SnapshotStore) -> None:
         final = resume_run(
             args.run_id,
             client=GeminiClient(run.model, reasoning=header.get("reasoning")),
-            records=_records_for(run.claim_id),
+            records=records_for(run.claim_id),
             store=store,
         )
         print(f"{run.run_id}  {_describe(final)}")
