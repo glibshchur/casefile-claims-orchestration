@@ -25,7 +25,13 @@ from pydantic import ValidationError
 from casefile.bounds import call_within_budget, halt
 from casefile.contracts import ClaimState, HaltReason
 from casefile.contracts.base import Contract
-from casefile.model.client import Finish, ModelClient, ModelReply, ModelRequest
+from casefile.model.client import (
+    Finish,
+    ModelClient,
+    ModelReply,
+    ModelRequest,
+    reasoning_allowance,
+)
 from casefile.tracing import tracer
 
 DEFAULT_OUTPUT_TOKENS = 2_048
@@ -85,6 +91,10 @@ def _ask[T: Contract](
         node=node, system=system, prompt=prompt, schema=output_type.model_json_schema()
     )
     input_tokens = client.count_input_tokens(request)
+    # A node allowed to reason gets room for it, in the cap and in the budget reservation.
+    if level := client.reasoning.get(node):
+        trace.get_current_span().set_attribute("casefile.reasoning", level)
+    wanted_output_tokens += reasoning_allowance(client, node)
 
     def call(cap: int) -> tuple[ModelReply, int, int]:
         span = trace.get_current_span()

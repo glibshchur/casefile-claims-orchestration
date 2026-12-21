@@ -5,12 +5,17 @@
 A "system" is anything that takes a case and returns the final ClaimState of a run:
 
 - ``null`` does nothing. It proves the grader fails an empty run.
-- ``gemini`` is the real graph: four workers on Gemini. Each claim is a stored run: a
-  snapshot per step in Postgres (when ``CASEFILE_DATABASE_URL`` is set; in memory
-  otherwise) and every answer recorded to ``results/recordings/<run_id>.jsonl``, so any
-  run can be replayed exactly. The run ids go in the results file.
+- ``gemini`` is the real graph: four workers on Gemini. ``gemini-reviewer-reasons`` is the
+  same graph with the reviewer allowed to reason before it answers, at "low"
+  (``-medium``: at "medium"). Step 9's experiment.
+  Each claim is a stored run: a snapshot per step in Postgres (when
+  ``CASEFILE_DATABASE_URL`` is set; in memory otherwise) and every answer recorded to
+  ``results/recordings/<run_id>.jsonl``, so any run can be replayed exactly. The run ids
+  go in the results file.
 
-A single-prompt baseline joins in step 9, graded the same way on the same cases.
+- ``single-prompt`` is the baseline: the whole claim in one Gemini call, no reviewer
+  (``casefile.baseline``). Its answers are recorded to
+  ``results/recordings/single-prompt-<date>/<case_id>.jsonl``.
 
 Every run writes ``results/<date>-<system>.json``, and those files are committed, including
 the bad ones. A results folder with only winning numbers in it looks curated.
@@ -44,7 +49,8 @@ def null_system(case: Case) -> ClaimState:
 class GeminiSystem:
     """The real graph on Gemini. Records come from the case: the eval's 'systems of record'."""
 
-    def __init__(self) -> None:
+    def __init__(self, reasoning: dict[str, str] | None = None) -> None:
+        self.reasoning = reasoning or {}
         self.run_ids: dict[str, str] = {}
         self._client = None
         self._store = None
@@ -55,7 +61,7 @@ class GeminiSystem:
         from casefile.store import MemoryStore, PostgresStore
 
         if self._client is None:
-            self._client = GeminiClient()
+            self._client = GeminiClient(reasoning=self.reasoning)
             self._store = PostgresStore.from_env() or MemoryStore()
         run_id, final = start_run(
             ClaimState(claim_id=case.case_id, packet=case.packet),
@@ -67,15 +73,48 @@ class GeminiSystem:
         return final
 
 
+class SinglePromptSystem:
+    """The baseline. Graded with ``no_reviewer``: its answer goes straight to the human."""
+
+    no_reviewer = True
+
+    def __init__(self) -> None:
+        self._client = None
+
+    def __call__(self, case: Case) -> ClaimState:
+        from casefile.baseline import run_single_prompt
+        from casefile.model import RecordingClient
+        from casefile.model.gemini import GeminiClient
+
+        if self._client is None:
+            self._client = GeminiClient()
+        folder = RESULTS_DIR / "recordings" / f"single-prompt-{date.today().isoformat()}"
+        path = folder / f"{case.case_id}.jsonl"
+        n = 2
+        while path.exists():  # never overwrite an earlier recording
+            path = folder / f"{case.case_id}-{n}.jsonl"
+            n += 1
+        return run_single_prompt(
+            ClaimState(claim_id=case.case_id, packet=case.packet),
+            RecordingClient(self._client, path),
+            case.policy,
+            case.prior_claims,
+        )
+
+
 SYSTEMS: dict[str, System] = {
     "null": null_system,
     "gemini": GeminiSystem(),
+    "gemini-reviewer-reasons": GeminiSystem(reasoning={"reviewer": "low"}),
+    "gemini-reviewer-reasons-medium": GeminiSystem(reasoning={"reviewer": "medium"}),
+    "single-prompt": SinglePromptSystem(),
 }
 
 
 def evaluate(system_name: str, cases: list[Case]) -> dict:
     system = SYSTEMS[system_name]
-    scores = [score(case, system(case)) for case in cases]
+    no_reviewer = getattr(system, "no_reviewer", False)
+    scores = [score(case, system(case), no_reviewer=no_reviewer) for case in cases]
     summary = summarize(scores)
     run_ids = getattr(system, "run_ids", {})
     return {
@@ -86,6 +125,7 @@ def evaluate(system_name: str, cases: list[Case]) -> dict:
         "scores": [s.model_dump(mode="json") for s in scores],
         "markdown": render_markdown(system_name, summary, scores),
         "runs": {c.case_id: run_ids[c.case_id] for c in cases if c.case_id in run_ids},
+        "reasoning": getattr(system, "reasoning", {}),
     }
 
 

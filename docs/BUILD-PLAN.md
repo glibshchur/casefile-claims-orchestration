@@ -394,3 +394,95 @@ the score on them is not a held-out result. TRADEOFF.md has to say so.
 
 Because the prompts changed, the recordings from earlier runs only replay with the code from
 before this change (commit `a32a3b4`). The new runs will be recorded against the new prompts.
+
+**Reasoning is a per-worker setting, remembered by the recording (step 9).** By default
+`gemini-3.5-flash-lite` answers without reasoning first (0 reasoning tokens, measured
+2026-12-21). That's why the reviewer kept reasoning inside its answer ("Wait, ...") and
+breaking the 300-character limit. A client can now be told which nodes may reason, and how
+hard (`{"reviewer": "low"}`). Two things had to come with it, both measured before writing
+code:
+- **Reasoning counts against the output cap.** With a 120-token cap the model thought for 112
+  tokens and was cut off four words into its answer. So a node allowed to reason gets extra
+  room: 2,048 tokens at "low". That room is reserved in the budget before the call, like any
+  other output.
+- **A replay must ask with the same caps,** or it's refused. So the setting goes in the
+  recording's header, and the replay reads it from there. A recording without the setting
+  keeps its old header, so earlier recordings are unaffected. Resuming a run with a different
+  setting is refused, and `runs resume` takes the setting from the header.
+
+**A wrong payment is its own number (step 9).** Pass/fail treats every miss alike. For an
+insurer they aren't alike. A halted claim or a wrong referral costs an adjuster's time. A
+payment that shouldn't happen (wrong action, or the right action at the wrong amount), put in
+front of a person who may approve it, costs money. The scorecard now counts those separately.
+`casefile.eval.compare` recomputes every number from the per-case grades, so older results
+files compare on equal terms.
+
+**The single-prompt baseline (step 9).** It's built to be fair, not as a straw man:
+- The same model, settings and budget.
+- The same documents, the same records (handed over up front, which the graph has to look up
+  itself), and the same rules word for word.
+- One answer holding both contracts, written into a ClaimState, so the state's rules still
+  refuse an overpayment or a made-up citation.
+
+What it doesn't get is what the graph adds: figures computed by code, a reviewer, and a second
+try. With no extraction before the call, there is nothing for code to compute from, so the
+prompt states the formulas and the model does the arithmetic. The comparison therefore
+measures code arithmetic and review together, not each one alone.
+
+**clm-1009 was fixed after the first 30-claim run (step 9).** The claimant mentioned a report
+filed with building security. Under the rule "a document another document says exists", that
+makes the report a missing document, so the investigator's request for it was a fair reading
+and my answer key was wrong. The sentence is gone from the claim; the rule stays. The run on
+the old text is kept ([27 of 30](../results/2026-12-21-gemini-5.json)), and both
+configurations were rerun on the fixed set so they compare like for like.
+
+**Five runs of the 30 claims (step 9, 2026-12-21).** The first run used the clm-1009 text
+before the fix; the rest are on the fixed set. All 150 traces rebuild their graded paths.
+
+| Results | System | Passed | Wrong payments to the human | Halted | Runs with a send-back | Cost per claim, mean / max | Tokens per claim | Failed |
+|---|---|---|---|---|---|---|---|---|
+| [2026-12-21-gemini-5.json](../results/2026-12-21-gemini-5.json) | `gemini` | 27 / 30 | 1 | 2 | 0 | $0.0031 / $0.0042 | 5,209 | clm-1009, clm-1025, clm-1028 |
+| [2026-12-21-gemini-6.json](../results/2026-12-21-gemini-6.json) | `gemini` | 29 / 30 | 1 | 0 | 1 | $0.0032 / $0.0068 | 5,484 | clm-1025 |
+| [2026-12-21-gemini-reviewer-reasons.json](../results/2026-12-21-gemini-reviewer-reasons.json) | `gemini-reviewer-reasons` | 27 / 30 | 1 | 1 | 1 | $0.0031 / $0.0053 | 5,354 | clm-1023, clm-1025, clm-1026 |
+| [2026-12-21-gemini-reviewer-reasons-medium.json](../results/2026-12-21-gemini-reviewer-reasons-medium.json) | `gemini-reviewer-reasons-medium` | 29 / 30 | 0 | 0 | 2 | $0.0050 / $0.0155 | 6,221 | clm-1001 |
+| [2026-12-21-single-prompt.json](../results/2026-12-21-single-prompt.json) | `single-prompt` | 27 / 30 | 1 | 1 | 0 | $0.0021 / $0.0027 | 2,142 | clm-1015, clm-1025, clm-1028 |
+What the runs show:
+- **Low reasoning was effectively off.** The reviewer reasoned for more than 100 tokens on
+  none of its 31 calls, and kept reasoning inside its answers. Its 27 against the plain
+  setup's 29 is noise, not an effect. The two plain runs show how big the noise is (27 and 29
+  on near-identical sets), even at temperature 0. One probe on a real review settled which
+  setting does something: at low, no reasoning and a refused answer; at medium, about 500
+  tokens of reasoning and a clean, correct approval; at high, about 2,600 tokens and a wrong
+  send-back.
+- **At medium, review earned its cost for the first time.** On clm-1025 the repair estimate
+  is dated a week before the claimed loss. Every other configuration missed it, and both plain
+  runs paid it. The medium reviewer caught the date, sent the claim back, and the
+  investigator changed "pay $3,100" to "refer to the SIU". That's the ship gate's reviewer
+  send-back, and the run still ended normally. Medium had no wrong payments and no halts in
+  this run. It cost $0.0050 per claim on average against $0.0032, and the clm-1025 run, with
+  its extra round, was the most expensive claim of the day at $0.0155. That is still under a
+  third of the $0.05 ceiling.
+- **Send-backs aren't free, and they aren't always right.** On clm-1028 (plain), the reviewer
+  sent correct work back twice. The run stopped at exactly the two-send-back limit, approved,
+  and right, at twice the usual cost. On clm-1001 (medium), the reviewer asked for the "police
+  exchange form" the claimant mentioned, and the investigator gave in. That is the
+  same rule that tripped clm-1009: "any document another document says exists" is too broad.
+  Twice means the rule is wrong, not the cases, so part 3 narrows it to documents said to be
+  attached or enclosed. The answer-key tests can't catch this kind of error: it's a question
+  of how text is read, not of arithmetic.
+- **The single prompt is a real competitor.** It matched the plain graph's score (27) and its
+  one wrong payment, at two thirds of the cost ($0.0021 per claim). Its failures were the
+  kind code removes from the graph:
+  - It miscounted prior claims (clm-1025), so it saw no fraud pattern.
+  - It called a break-in theft "vandalism" and paid without the police report a theft
+    needs (clm-1028).
+  - It reasoned inside a finding and broke the format (clm-1015).
+
+  The case for the graph on these 30 claims rests on the medium reviewer catching what a
+  single pass misses, and on everything around the answer (a bounded run, a stored state,
+  replay, the gate, the trace), not on raw accuracy.
+- **No claim came near the dollar ceiling.** The ceiling is set by code and was never hit;
+  the step and send-back limits ended one run (clm-1028) exactly as designed.
+
+Spend for part 2, from the results files: $0.50 for the five runs and the baseline, plus about
+$0.01 of probes. About $0.65 for the whole project so far, live tests included.

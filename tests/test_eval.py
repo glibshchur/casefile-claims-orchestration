@@ -6,6 +6,8 @@ fails, the grader is broken, and no number it produces later can be trusted.
 
 from __future__ import annotations
 
+import json
+
 import pytest
 import yaml
 from factories import APPROVE, SEND_BACK
@@ -201,3 +203,26 @@ def test_evaluate_produces_a_table():
     result = evaluate("null", CASES)
     assert result["summary"]["passed"] == 0
     assert "| Cases passed | 0 / 30 |" in result["markdown"]
+
+
+def test_a_payment_that_should_not_be_there_is_counted_as_a_wrong_payment():
+    deny_case = next(c for c in CASES if c.expected.action is Action.DENY)
+    pay_case = next(c for c in CASES if c.expected.action is Action.PAY)
+    right = score(pay_case, oracle_state(pay_case))
+    assert right.passed and not right.wrong_payment
+    short = score(pay_case, oracle_state(pay_case, payout_cents=1_000))
+    assert short.wrong_payment  # the right action at the wrong amount still costs money
+    # Nothing reached the human: no payment, right or wrong.
+    assert not score(deny_case, null_system(deny_case)).wrong_payment
+    assert summarize([right]).wrong_payments == 0
+
+
+def test_compare_recomputes_from_the_grades(tmp_path):
+    from casefile.eval.compare import render, row
+
+    result = evaluate("null", CASES)
+    path = tmp_path / "r.json"
+    path.write_text(json.dumps(result))
+    r = row(path)
+    assert (r["passed"], r["cases"], r["wrong_payments"], r["halted"]) == (0, 30, 0, 0)
+    assert "| r.json | `null` | 0 / 30 | 0 |" in render([r])

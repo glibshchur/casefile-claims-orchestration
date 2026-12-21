@@ -52,6 +52,10 @@ class CaseScore(Contract):
     action_correct: bool
     payout_correct: bool | None  # None when the expected action isn't pay
     passed: bool
+    # The costliest mistake: a payment put in front of the human that shouldn't be there
+    # (wrong action, or the wrong amount). A halt or a wrong referral costs a person's time;
+    # this costs money if they approve it.
+    wrong_payment: bool
 
     # What it cost.
     send_backs: int
@@ -77,13 +81,19 @@ def _extraction_ok(state: ClaimState, exp: ExpectedExtraction) -> bool:
     return True
 
 
-def score(case: Case, state: ClaimState) -> CaseScore:
+def score(case: Case, state: ClaimState, *, no_reviewer: bool = False) -> CaseScore:
+    """Grade one run. ``no_reviewer`` is for the single-prompt baseline: with no review step,
+    a valid answer goes straight to the human, so an unhalted state holding an investigation
+    counts as having reached the gate."""
     if state.claim_id != case.case_id:
         raise ValueError(f"run is for {state.claim_id}, case is {case.case_id}")
     exp = case.expected
 
-    terminated = state.status is not RunStatus.RUNNING
-    reached_gate = state.status in (RunStatus.AWAITING_HUMAN, RunStatus.COMPLETED)
+    status = state.status
+    if no_reviewer and status is RunStatus.RUNNING and state.investigation is not None:
+        status = RunStatus.AWAITING_HUMAN
+    terminated = status is not RunStatus.RUNNING
+    reached_gate = status in (RunStatus.AWAITING_HUMAN, RunStatus.COMPLETED)
 
     rec = state.investigation.recommendation if state.investigation and reached_gate else None
     action = rec.action if rec else None
@@ -110,7 +120,7 @@ def score(case: Case, state: ClaimState) -> CaseScore:
 
     return CaseScore(
         case_id=case.case_id,
-        status=state.status,
+        status=status,
         halt_reason=state.halt_reason,
         path=state.path,
         terminated=terminated,
@@ -123,6 +133,7 @@ def score(case: Case, state: ClaimState) -> CaseScore:
         action_correct=action_correct,
         payout_correct=payout_correct,
         passed=passed,
+        wrong_payment=action is Action.PAY and not (action_correct and payout_correct),
         send_backs=sum(1 for r in state.reviews if r.decision is ReviewDecision.SEND_BACK),
         steps=state.usage.steps,
         tokens=state.usage.input_tokens + state.usage.output_tokens,
@@ -139,6 +150,7 @@ class Summary(Contract):
     finding_recall: float
     action_accuracy: float
     payout_accuracy: float | None
+    wrong_payments: int
     runs_with_send_back: int
     mean_usd: float
     max_usd: float
@@ -172,6 +184,7 @@ def summarize(scores: list[CaseScore]) -> Summary:
         else 1.0,
         action_accuracy=_rate([s.action_correct for s in scores]),
         payout_accuracy=_rate(payouts) if payouts else None,
+        wrong_payments=sum(s.wrong_payment for s in scores),
         runs_with_send_back=sum(s.send_backs > 0 for s in scores),
         mean_usd=round(mean(s.usd for s in scores), 6),
         max_usd=round(max(s.usd for s in scores), 6),
@@ -199,6 +212,7 @@ def render_markdown(system: str, summary: Summary, scores: list[CaseScore]) -> s
         f"| Required findings raised | {_pct(s.finding_recall)} |",
         f"| Action correct | {_pct(s.action_accuracy)} |",
         f"| Payout exact (pay cases) | {_pct(s.payout_accuracy)} |",
+        f"| Wrong payments put in front of the human | {s.wrong_payments} |",
         f"| Runs with a reviewer send-back | {s.runs_with_send_back} |",
         f"| Cost per claim, mean / max | ${s.mean_usd:.4f} / ${s.max_usd:.4f} |",
         f"| Steps per claim, mean / max | {s.mean_steps} / {s.max_steps} |",

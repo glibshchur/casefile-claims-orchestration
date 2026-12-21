@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any, Protocol
@@ -65,6 +66,11 @@ class ModelClient(Protocol):
     @property
     def price(self) -> Price: ...
 
+    @property
+    def reasoning(self) -> Mapping[str, str]:
+        """Which nodes may reason before answering, and how hard: node name to level."""
+        ...
+
     def count_input_tokens(self, request: ModelRequest) -> int:
         """Exact input size, known before the call, so the budget can be checked first."""
         ...
@@ -82,6 +88,23 @@ PRICES: dict[str, Price] = {
 }
 
 DEFAULT_MODEL = "gemini-3.5-flash-lite"
+
+
+# Extra output tokens reserved for a node allowed to reason. Reasoning is billed as output and
+# counts against the output cap (measured on 2026-12-21: with a 120-token cap the model thought
+# for 112 tokens and was cut off four words into its answer), so the cap and the budget
+# reservation grow by this much. Measured use at "low" on a short question: about 270 tokens.
+REASONING_TOKENS: dict[str, int] = {"low": 2_048, "medium": 4_096, "high": 8_192}
+
+
+def reasoning_allowance(client: ModelClient, node: str) -> int:
+    level = client.reasoning.get(node)
+    if level is None:
+        return 0
+    try:
+        return REASONING_TOKENS[level]
+    except KeyError:
+        raise ValueError(f"unknown reasoning level {level!r} for {node}") from None
 
 
 class UnknownModel(KeyError):

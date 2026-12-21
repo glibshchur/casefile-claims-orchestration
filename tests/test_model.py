@@ -381,3 +381,66 @@ def test_load_env_reads_keys_skips_comments_and_never_overrides(tmp_path, monkey
 
 def test_load_env_without_a_file_does_nothing(tmp_path):
     load_env(tmp_path / "missing.env")
+
+
+# --- reasoning: room to think before answering ------------------------------------------
+
+
+def test_a_node_allowed_to_reason_gets_room_for_it_and_no_other_node_does(tmp_path):
+    client = ScriptedClient([extraction(), investigation(), APPROVE], reasoning={"reviewer": "low"})
+    three_asks(new_state(), client)
+    caps = {req.node: cap for req, cap in client.requests}
+    assert caps == {"extractor": 2_048, "investigator": 2_048, "reviewer": 2_048 + 2_048}
+
+
+def test_reasoning_room_is_reserved_in_the_budget_too():
+    # A budget that covers a plain answer but not the reasoning room shrinks the cap instead
+    # of overspending: the reservation is checked before the call, as for any output.
+    small = new_state().evolve(limits=BudgetLimits(max_usd=0.02))
+    plain = ScriptedClient([extraction()])
+    thinking = ScriptedClient([extraction()], reasoning={"extractor": "high"})
+    ask_extraction(small, plain)
+    ask_extraction(small, thinking)
+    assert plain.requests[0][1] == 2_048
+    assert 2_048 < thinking.requests[0][1] < 2_048 + 8_192
+
+
+def test_an_unknown_reasoning_level_is_refused():
+    with pytest.raises(ValueError, match="unknown reasoning level"):
+        ask_extraction(new_state(), ScriptedClient([extraction()], reasoning={"extractor": "max"}))
+    with pytest.raises(ValueError, match="unknown reasoning level"):
+        GeminiClient(api_key="unused", reasoning={"reviewer": "lots"})
+
+
+def test_a_recording_remembers_the_reasoning_so_the_replay_asks_the_same(tmp_path):
+    path = tmp_path / "run.jsonl"
+    live = ScriptedClient([extraction(), investigation(), APPROVE], reasoning={"reviewer": "low"})
+    recorded = three_asks(new_state(), RecordingClient(live, path))
+    header = json.loads(path.read_text().splitlines()[0])
+    assert header["reasoning"] == {"reviewer": "low"}
+
+    replayer = ReplayClient(path)
+    assert three_asks(new_state(), replayer) == recorded  # same caps, or replay would refuse
+    assert replayer.reasoning == {"reviewer": "low"}
+
+
+def test_a_recording_without_reasoning_keeps_its_old_header(tmp_path):
+    path = tmp_path / "run.jsonl"
+    three_asks(new_state(), RecordingClient(ScriptedClient([extraction(), "nope"]), path))
+    assert "reasoning" not in json.loads(path.read_text().splitlines()[0])
+
+
+def test_resuming_a_recording_with_a_different_reasoning_setting_is_refused(tmp_path):
+    path = tmp_path / "run.jsonl"
+    RecordingClient(ScriptedClient([], reasoning={"reviewer": "low"}), path)
+    with pytest.raises(ReplayMismatch, match="reasoning"):
+        RecordingClient(ScriptedClient([]), path, keep=0)
+
+
+def test_gemini_reasons_only_on_the_nodes_it_was_told_to():
+    client, sent = gemini_with(fake_sdk_response("{}"))
+    client._reasoning = {"reviewer": "low"}
+    client.generate(request(), 2_048)  # the extractor
+    assert sent["config"].thinking_config is None
+    client.generate(ModelRequest("reviewer", SYSTEM, PROMPT, {}), 4_096)
+    assert sent["config"].thinking_config.thinking_level.value == "LOW"

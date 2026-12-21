@@ -14,14 +14,12 @@ records.
 
 ## Results
 
-_Filled in at the ship gate._ Four real runs so far, all on 2026-12-21, on the 8 seed claims:
-[8](results/2026-12-21-gemini.json), [7](results/2026-12-21-gemini-2.json),
-[8](results/2026-12-21-gemini-3.json) and [7](results/2026-12-21-gemini-4.json) of 8, about
-$0.003 per claim. Both failures were the reviewer writing an answer that broke the contract,
-and both claims were stopped safely and sent to a person. These were smoke tests on 8 cases
-written alongside the prompts, not the result. The eval now has
-[30 cases](evals/cases/), the real runs on them are next, and
-[the build plan](docs/BUILD-PLAN.md) says what was checked and what wasn't.
+_Filled in at the ship gate._ Interim, 2026-12-21: five runs of the
+[30 claims](evals/cases/). The best configuration so far, with the reviewer reasoning before
+it answers, passed 29 of 30 with no wrong payments at $0.0050 per claim. The
+[single-prompt baseline](src/casefile/baseline.py) passed 27 at $0.0021. All five runs, and
+what they show, are in [the build plan](docs/BUILD-PLAN.md). The final run, chart and
+recommendation come with the ship gate.
 
 ## How to run
 

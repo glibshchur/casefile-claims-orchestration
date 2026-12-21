@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import json
 from collections import defaultdict, deque
+from collections.abc import Mapping
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
@@ -51,6 +52,8 @@ class RecordingClient:
         self._inner = inner
         self.path = path
         header = {"kind": "header", "format": FORMAT, "model": inner.model, **asdict(inner.price)}
+        if inner.reasoning:  # left out when empty, so older recordings keep the same header
+            header["reasoning"] = dict(inner.reasoning)
         if keep is None:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(json.dumps(header) + "\n")
@@ -58,7 +61,7 @@ class RecordingClient:
             return
         old = path.read_text().splitlines()
         if not old or json.loads(old[0]) != header:
-            raise ReplayMismatch(f"{path} was recorded with a different model or price")
+            raise ReplayMismatch(f"{path} was recorded with a different model, price or reasoning")
         if keep > len(old) - 1:
             raise ReplayMismatch(f"{path} has {len(old) - 1} lines, cannot keep {keep}")
         path.write_text("\n".join(old[: keep + 1]) + "\n")
@@ -71,6 +74,10 @@ class RecordingClient:
     @property
     def price(self) -> Price:
         return self._inner.price
+
+    @property
+    def reasoning(self) -> Mapping[str, str]:
+        return self._inner.reasoning
 
     def _append(self, line: dict[str, Any]) -> None:
         # Written as it happens, so a run that crashes halfway still leaves its answers behind.
@@ -108,6 +115,8 @@ class ReplayClient:
         header = lines[0]
         self._model = header["model"]
         self._price = Price(header["input_per_mtok"], header["output_per_mtok"])
+        # A replay asks with the same caps as the run, so it needs the run's reasoning setting.
+        self._reasoning: dict[str, str] = header.get("reasoning", {})
         self._counts: dict[str, deque[int]] = defaultdict(deque)
         self._replies: dict[str, deque[dict[str, Any]]] = defaultdict(deque)
         if skip > len(lines) - 1:
@@ -125,6 +134,10 @@ class ReplayClient:
     @property
     def price(self) -> Price:
         return self._price
+
+    @property
+    def reasoning(self) -> Mapping[str, str]:
+        return self._reasoning
 
     @property
     def unused(self) -> int:

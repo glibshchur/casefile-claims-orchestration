@@ -9,7 +9,7 @@ tested against realistic behaviour, not a fake that always fits.
 from __future__ import annotations
 
 import math
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 
 from casefile.bounds import Price
 from casefile.contracts.base import Contract
@@ -37,10 +37,12 @@ class ScriptedClient:
         *,
         model: str = "scripted",
         price: Price = SCRIPTED_PRICE,
+        reasoning: Mapping[str, str] | None = None,
     ):
         self._answers = list(answers)
         self._model = model
         self._price = price
+        self._reasoning = dict(reasoning or {})
         self.requests: list[tuple[ModelRequest, int]] = []  # what was asked, with its cap
 
     @property
@@ -50,6 +52,10 @@ class ScriptedClient:
     @property
     def price(self) -> Price:
         return self._price
+
+    @property
+    def reasoning(self) -> Mapping[str, str]:
+        return self._reasoning
 
     @property
     def remaining(self) -> int:

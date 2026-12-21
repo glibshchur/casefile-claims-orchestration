@@ -29,6 +29,7 @@ crash; closing it would need the cost written before the call returns.
 from __future__ import annotations
 
 import argparse
+import json
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -320,9 +321,11 @@ def _run_command(args: argparse.Namespace, store: SnapshotStore) -> None:
         from casefile.model.gemini import GeminiClient
 
         run = store.run(args.run_id)
+        # Carry on with the run's own settings: the recording's header says what they were.
+        header = json.loads(Path(run.recording).read_text().splitlines()[0])
         final = resume_run(
             args.run_id,
-            client=GeminiClient(run.model),
+            client=GeminiClient(run.model, reasoning=header.get("reasoning")),
             records=_records_for(run.claim_id),
             store=store,
         )

@@ -18,12 +18,20 @@ both, so a change on Google's side shows up as a failing test, not a silent drif
 from __future__ import annotations
 
 import os
+from collections.abc import Mapping
 
 from google import genai
 from google.genai import types
 
 from casefile.bounds import Price
-from casefile.model.client import DEFAULT_MODEL, Finish, ModelReply, ModelRequest, price_for
+from casefile.model.client import (
+    DEFAULT_MODEL,
+    REASONING_TOKENS,
+    Finish,
+    ModelReply,
+    ModelRequest,
+    price_for,
+)
 
 # Tokens added to every count. Measured gap: 1. Overcounting only makes the ceiling stricter.
 COUNT_MARGIN = 8
@@ -50,8 +58,15 @@ class GeminiClient:
         api_key: str | None = None,
         temperature: float = 0.0,
         timeout_ms: int = 60_000,
+        reasoning: Mapping[str, str] | None = None,
     ):
         self._model = model
+        # By default this model answers without reasoning first (0 reasoning tokens, measured
+        # 2026-12-21). ``reasoning`` turns it on for chosen nodes, e.g. {"reviewer": "low"}.
+        self._reasoning = dict(reasoning or {})
+        for level in self._reasoning.values():
+            if level not in REASONING_TOKENS:
+                raise ValueError(f"unknown reasoning level {level!r}")
         self._price = price_for(model)  # fails here, before any call, if we can't budget it
         key = api_key or os.environ.get("GEMINI_API_KEY")
         if not key:
@@ -75,6 +90,10 @@ class GeminiClient:
     def price(self) -> Price:
         return self._price
 
+    @property
+    def reasoning(self) -> Mapping[str, str]:
+        return self._reasoning
+
     def count_input_tokens(self, request: ModelRequest) -> int:
         result = self._client.models.count_tokens(
             model=self._model, contents=[request.system, request.prompt]
@@ -91,6 +110,8 @@ class GeminiClient:
             # No tools are passed, so turn off the SDK's automatic function calling.
             automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
         )
+        if level := self._reasoning.get(request.node):
+            config.thinking_config = types.ThinkingConfig(thinking_level=level.upper())
         resp = self._client.models.generate_content(
             model=self._model, contents=request.prompt, config=config
         )
