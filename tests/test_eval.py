@@ -238,6 +238,31 @@ def test_compare_recomputes_from_the_grades(tmp_path):
     assert "| r.json | `null` | 0 / 30 | 0 |" in render([r])
 
 
+def test_repeated_runs_show_the_spread_and_which_claims_always_fail(tmp_path):
+    from casefile.eval.compare import repeated
+
+    def run(failing: set[str], cases=CASES) -> dict:
+        result = evaluate("null", cases)
+        for s in result["scores"]:
+            s["passed"] = s["case_id"] not in failing
+        return result
+
+    paths = []
+    for i, (cases, failing) in enumerate(
+        [
+            (CASES, {"clm-1025", "clm-1009"}),
+            (CASES, {"clm-1025"}),
+            (HOLDOUT, set()),
+        ]
+    ):
+        paths.append(tmp_path / f"{i}.json")
+        paths[-1].write_text(json.dumps(run(failing, cases)))
+    table = repeated(paths)
+    assert "| `null` | main (30) | 2 | 28, 29 | 28.5 |" in table
+    assert "| clm-1025 | clm-1009 |" in table  # every run, then only some runs
+    assert "| `null` | held-out (12) | 1 | 12 | 12.0 |" in table
+
+
 def test_the_cost_chart_draws_and_refuses_a_run_that_broke_its_ceiling(tmp_path):
     from casefile.eval.chart import draw
 

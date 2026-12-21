@@ -1,6 +1,10 @@
 """Put results files side by side.
 
     uv run python -m casefile.eval.compare results/a.json results/b.json ...
+    uv run python -m casefile.eval.compare --repeated results/*-v2*.json
+
+``--repeated`` groups repeated runs of the same system on the same claims and reports what
+one run can't: the spread, and which claims fail every time versus only sometimes.
 
 Everything is recomputed from each file's per-case grades, so files written before a metric
 existed (``wrong_payment`` came in step 9) compare on equal terms.
@@ -10,6 +14,7 @@ from __future__ import annotations
 
 import json
 import sys
+from collections import defaultdict
 from pathlib import Path
 from statistics import mean
 
@@ -52,7 +57,42 @@ def render(rows: list[dict]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def claim_set(result: dict) -> str:
+    return "held-out" if all(c.startswith("clm-20") for c in result["cases"]) else "main"
+
+
+def repeated(paths: list[Path]) -> str:
+    groups: dict[tuple[str, str], list[dict]] = defaultdict(list)
+    for path in paths:
+        result = json.loads(path.read_text())
+        groups[(result["system"], claim_set(result))].append(result)
+    lines = [
+        "| System | Claims | Runs | Passed per run | Mean | Wrong payments per run | Halted "
+        "| Cost per claim, mean | Failed every run | Failed some runs |",
+        "|---|---|---|---|---|---|---|---|---|---|",
+    ]
+    for (system, claims), results in sorted(groups.items(), key=lambda kv: (kv[0][1], kv[0][0])):
+        scores = [r["scores"] for r in results]
+        passed = [sum(s["passed"] for s in run) for run in scores]
+        failures = [{s["case_id"] for s in run if not s["passed"]} for run in scores]
+        always = set.intersection(*failures)
+        sometimes = set.union(*failures) - always
+        every = [s for run in scores for s in run]
+        lines.append(
+            f"| `{system}` | {claims} ({len(scores[0])}) | {len(results)} | "
+            f"{', '.join(map(str, passed))} | {mean(passed):.1f} | "
+            f"{', '.join(str(sum(_wrong_payment(s) for s in run)) for run in scores)} | "
+            f"{sum(s['status'] == 'halted' for s in every)} | "
+            f"${mean(s['usd'] for s in every):.4f} | {', '.join(sorted(always)) or '-'} | "
+            f"{', '.join(sorted(sometimes)) or '-'} |"
+        )
+    return "\n".join(lines) + "\n"
+
+
 def main() -> None:
+    if sys.argv[1:2] == ["--repeated"]:
+        print(repeated([Path(p) for p in sys.argv[2:]]))
+        return
     if len(sys.argv) < 2:
         raise SystemExit("usage: python -m casefile.eval.compare results/<file>.json ...")
     print(render([row(Path(p)) for p in sys.argv[1:]]))

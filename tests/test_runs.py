@@ -23,6 +23,7 @@ from casefile.contracts import (
     ReviewTarget,
     RunStatus,
 )
+from casefile.eval.reviews import grade_results, grade_run, render
 from casefile.model import ModelReply, ModelRequest, ScriptedClient
 from casefile.model.cassette import ReplayMismatch
 from casefile.runs import replay_run, restore_run, resume_run, start_run
@@ -272,3 +273,48 @@ def test_a_resumed_run_goes_on_from_the_node_the_supervisor_chose(tmp_path):
     sups = [i for i, n in enumerate(path) if n is NodeName.SUPERVISOR]
     assert all(b - a == 2 for a, b in zip(sups, sups[1:], strict=False))  # never two in a row
     assert latest(store, run.run_id).state.reviews[-1].decision is ReviewDecision.APPROVE
+
+
+# --- grading the reviewer ----------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("answers", "grades"),
+    [
+        # wrong payout sent back, then the fixed one approved
+        (script_with_send_back(), ["caught", "right"]),
+        # a correct investigation sent back anyway, then approved
+        (
+            [
+                extraction(),
+                investigation(),
+                send_back(ReviewTarget.INVESTIGATOR, ReviewIssueCode.WRONG_AMOUNT),
+                investigation(),
+                APPROVE_JSON,
+            ],
+            ["needless", "right"],
+        ),
+        # a wrong payout waved through
+        ([extraction(), investigation(1), APPROVE_JSON], ["missed"]),
+    ],
+)
+def test_each_review_is_graded_on_the_work_it_was_shown(tmp_path, answers, grades):
+    store, run_id, _ = start(tmp_path, answers)
+    graded = grade_run(CASE, run_id, store.snapshots(run_id))
+    assert [g.grade.value for g in graded] == grades
+    assert [g.review for g in graded] == list(range(1, len(grades) + 1))
+
+
+def test_the_reviewer_is_graded_from_a_results_file_alone(tmp_path, monkeypatch):
+    # No database and no model: the runs are rebuilt from their recordings.
+    import casefile.runs as runs
+
+    _, run_id, _ = start(tmp_path, script_with_send_back())
+    monkeypatch.setattr(runs, "RECORDINGS_DIR", tmp_path)
+    results = tmp_path / "results.json"
+    results.write_text(json.dumps({"runs": {CASE.case_id: run_id}, "max_usd": None}))
+    graded = grade_results(results)
+    assert [g.grade.value for g in graded] == ["caught", "right"]
+    assert "| results.json | 2 | 1 | 0 | 1 | 0 | 100% | 1 of 1 |" in render(
+        [("results.json", graded)]
+    )

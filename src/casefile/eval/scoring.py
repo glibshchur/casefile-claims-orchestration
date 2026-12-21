@@ -81,6 +81,24 @@ def _extraction_ok(state: ClaimState, exp: ExpectedExtraction) -> bool:
     return True
 
 
+def work_correct(case: Case, state: ClaimState) -> bool:
+    """Would this extraction and investigation pass, if a person approved them as they are?
+
+    The same tests as ``score``, minus reaching the gate: it grades the work in a state at
+    any step, which is what the reviewer sees when it decides.
+    """
+    inv, exp = state.investigation, case.expected
+    if inv is None:
+        return False
+    rec = inv.recommendation
+    return (
+        _extraction_ok(state, exp.extraction)
+        and set(exp.required_findings) <= {f.code for f in inv.findings}
+        and rec.action is exp.action
+        and (exp.action is not Action.PAY or rec.payout_cents == exp.payout_cents)
+    )
+
+
 def score(case: Case, state: ClaimState, *, no_reviewer: bool = False) -> CaseScore:
     """Grade one run. ``no_reviewer`` is for the single-prompt baseline: with no review step,
     a valid answer goes straight to the human, so an unhalted state holding an investigation

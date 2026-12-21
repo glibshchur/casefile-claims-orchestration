@@ -25,8 +25,8 @@ the termination conditions are written and tested before any agent makes a model
 | 14 | Dates as facts | The extractor reads every date with the document that states it; code compares them (loss dates that disagree, an estimate or inspection dated before the loss) | The claim the graph kept getting wrong turned on comparing two dates, left to a model. Same rule as the payout: the model reads, code computes. | done |
 | 15 | Reviewer notes | A notes field at the top of the reviewer's verdict, written before the decision | Field order is generation order. The reviewer's thinking belongs in its contract, not in a provider setting that can be off. | done |
 | 16 | Held-out claims | New test claims written after the prompts are frozen, never used to change a prompt | The first 30 were written alongside the rules, so they can't show how the system does on claims nobody tuned for. | done |
-| 17 | Repeated runs | Every setup run three times, mean and spread reported; each reviewer send-back graded right or wrong | One run per setup can't separate 27 from 29, and the reviewer's precision has never been measured. | next |
-| 18 | Refresh | New numbers in the README, TRADEOFF, chart and screenshots; `make restore` points at the new runs | Steps 14 and 15 change what the model is asked, so the old recordings no longer replay under the new code. They stay as the record of the first version. | |
+| 17 | Repeated runs | Every setup run three times, mean and spread reported; each reviewer send-back graded right or wrong | One run per setup can't separate 27 from 29, and the reviewer's precision has never been measured. | done |
+| 18 | Refresh | New numbers in the README, TRADEOFF, chart and screenshots; `make restore` points at the new runs | Steps 14 and 15 change what the model is asked, so the old recordings no longer replay under the new code. They stay as the record of the first version. | next |
 
 ## Decisions
 
@@ -689,3 +689,68 @@ has one author.
 
 Restore, the review UI and replay find a claim in either set by its id (`find_case`), and an
 eval run on the held-out set is saved with `-holdout` in its name.
+
+**Three runs of every setup, on both sets (step 17, 2026-12-21).** The code after steps 14 to
+16, results tagged `v2`. 18 eval runs, 378 claims; all 252 graph runs rebuild their graded
+path from the trace alone, and every one rebuilds from its recording (the reviewer grading
+below does exactly that). Summary from `python -m casefile.eval.compare --repeated`:
+
+| System | Claims | Runs | Passed per run | Mean | Wrong payments per run | Halted | Cost per claim, mean | Failed every run | Failed some runs |
+|---|---|---|---|---|---|---|---|---|---|
+| `gemini` | main (30) | 3 | 28, 29, 27 | 28.0 | 0, 0, 0 | 3 | $0.0038 | - | clm-1010, clm-1015, clm-1017, clm-1023 |
+| `gemini-reviewer-reasons-medium` | main (30) | 3 | 29, 28, 29 | 28.7 | 0, 0, 0 | 0 | $0.0053 | clm-1019 | clm-1010 |
+| `single-prompt` | main (30) | 3 | 28, 28, 26 | 27.3 | 1, 1, 1 | 0 | $0.0025 | clm-1028 | clm-1019, clm-1023, clm-1025 |
+| `gemini` | held-out (12) | 3 | 11, 11, 11 | 11.0 | 0, 0, 0 | 0 | $0.0038 | clm-2004 | - |
+| `gemini-reviewer-reasons-medium` | held-out (12) | 3 | 12, 11, 11 | 11.3 | 0, 0, 0 | 0 | $0.0054 | - | clm-2004 |
+| `single-prompt` | held-out (12) | 3 | 10, 9, 11 | 10.0 | 1, 0, 0 | 1 | $0.0026 | clm-2008 | clm-2007, clm-2011 |
+
+What the runs show:
+- **No wrong payment reached a person in any of the 252 graph runs.** Before steps 14 and 15,
+  every plain run paid clm-1025 (the estimate dated before the loss). Now no run does, with
+  or without reviewer reasoning. The single prompt still puts one wrong payment in front of a
+  person in four of its six runs.
+- **On accuracy, the three setups still overlap.** Plain and reasoning differ by less than one
+  claim in 30, inside the spread of either. The graph does better than the single prompt on
+  the held-out set (11.0 and 11.3 of 12, against 10.0), but on 12 claims that's two claims.
+- **Held out versus main:** the graph scores about the same on claims it was never tuned for
+  (92 to 94%) as on the ones it was (93 to 96%). One failure on each side is the same new
+  bug, below.
+- **Notes cost money:** the plain graph went from $0.0031 to $0.0038 a claim, mostly the
+  reviewer's notes and the dates.
+
+**The reviewer, graded decision by decision (`python -m casefile.eval.reviews`).** Each
+reviewer step is judged on the work it was shown, by the scorer's own tests:
+
+| Setup | Reviews | Caught an error | Needless send-back | Approved right | Missed an error | Precision | Errors caught |
+|---|---|---|---|---|---|---|---|
+| `gemini` (notes only) | 126 | 1 | 2 | 117 | 6 | 33% | 1 of 7 |
+| `gemini-reviewer-reasons-medium` | 132 | 2 | 4 | 120 | 6 | 33% | 2 of 8 |
+
+Measured for the first time, the reviewer is weak: it catches about one error in six it
+sees, and two of every three send-backs were for work that was already right. A needless
+send-back costs a second investigation but changes no outcome, since the fixed work is
+approved. The reasoning setting buys one more catch and two more needless send-backs for 40%
+more cost. The claims still end right because the investigator, with code doing the
+arithmetic and now the dates, gets most of them right the first time. That moves the case for
+the reviewer from "it catches errors" to "it's cheap insurance that rarely fires", and the
+TRADEOFF has to say so.
+
+**A new bug from step 14: dates read from estimate numbers.** clm-2004 failed in five of six
+graph runs. Its repair estimate has no date, only the number `EST 2026-1187`. Asked for every
+date, the extractor turned that number into one (2026-11-18 in four runs, 2026-11-01 and
+2026-11-23 once each). Code then saw an estimate dated before the loss, the rules said
+`date_inconsistency`, and the claim was held for documents instead of paid. The answer key is
+right; the system is wrong. The same thing explains clm-1019 in the main set (`EST 2026-412`
+read as 2026-04-12), which the reasoning setup failed in all three runs. Across all graph
+runs, 23 of 656 extracted dates aren't stated in their document. Six are fair readings of a
+date without a year ("Field inspection 11/06"); the rest are invented, and only these two
+claims put the invented date before the loss.
+
+The reviewer approved every one of them: its notes say the extraction matches the
+documents. The lesson is the one step 14 was built on, applied one level down: the model read
+the date, but nothing checked that the document says it. A fix is a code check that a date
+appears in its document before it's compared. That would be a change made because of the
+held-out results, and the held-out README says such a change spends the set. So it isn't made
+in this step; whether to make it, and write a new held-out set, is a decision for after.
+
+Step 17 cost about $1.47 in model calls.

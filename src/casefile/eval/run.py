@@ -139,6 +139,9 @@ def main() -> None:
     parser.add_argument(
         "--max-usd", type=float, help="dollar ceiling per claim (graph systems only)"
     )
+    parser.add_argument(
+        "--tag", help="added to the results file name, e.g. v2 for a new code version"
+    )
     args = parser.parse_args()
     if args.max_usd is not None:
         system = SYSTEMS[args.system]
@@ -158,6 +161,8 @@ def main() -> None:
     name = args.system + (f"-ceiling-{args.max_usd}" if args.max_usd is not None else "")
     if args.cases.resolve() != DEFAULT_DIR.resolve():
         name += f"-{args.cases.name}"  # e.g. ...-holdout.json, so the two sets never mix
+    if args.tag:
+        name += f"-{args.tag}"
     path = args.out / f"{result['date']}-{name}.json"
     n = 2
     while path.exists():
