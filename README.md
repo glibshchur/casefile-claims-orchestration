@@ -1,7 +1,6 @@
 # Casefile: claims triage for a regional auto insurer
 
-> A portfolio project. The insurer, its claims and its records are synthetic, and nothing here
-> has run in production.
+> The insurer, its claims and its records are synthetic, and nothing here has run in production.
 
 Multi-agent claims triage with typed handoffs, hard cost ceilings, replayable snapshots and a
 person signing off every recommendation. Built with Python, LangGraph, Gemini, PostgreSQL,
